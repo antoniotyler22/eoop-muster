@@ -50,14 +50,19 @@ function joinFeed(L,me,mid){if(!L||!L.id||!L.mk||!L.ek)return null;let f=(S.feed
   if(typeof fdSel!=="undefined")fdSel=f.id;if(!S.mode)S.mode="military";S.onb=true;S.welcomed=1;save();
   try{if(typeof fdMeHash==="function")fdMeHash(f).then(()=>{try{fdPollAll(true)}catch(e){}})}catch(e){}return f}
 window.afJoinFeed=joinFeed;
-async function pickName(f){try{if(typeof window.whoNamesGet==="function")await window.whoNamesGet(f,true)}catch(e){}
-  if(!f.mid&&typeof window.whoSheet==="function")window.whoSheet({k:"feed",id:f.id})}
+async function pickName(f,n){n=n||0;try{if(typeof window.whoNamesGet==="function")await window.whoNamesGet(f,true)}catch(e){}
+  if(f.mid)return;
+  if(!(f.names&&f.names.length)&&n<8){/* the leader's phone hasn't shared the roster yet: keep asking for a few minutes, then show the list the moment it arrives */
+    if(n===0&&typeof window.whoSheet==="function")window.whoSheet({k:"feed",id:f.id});
+    setTimeout(()=>{if(!f.mid)pickName(f,n+1)},30000);return}
+  if(typeof window.whoSheet==="function"&&(n===0||(sheetCtx&&sheetCtx.kind==="who"))){window.whoSheet({k:"feed",id:f.id})}}
 
 /* ================= B. owner: the join code ================= */
 const JC=()=>{S.jc=S.jc&&typeof S.jc==="object"?S.jc:{};return S.jc};
 let jcBusy=false,jcMsg="";
 async function jcPublish(code){const f=feedOf();if(!f||!f.lk)throw new Error("Start your team's Word of Mouth first.");
   const ct=await fdEnc(await codeKey(code),memberLink(f));await SB.rpc("join_code_set",{p_feed:f.id,p_leader_key:f.lk,p_h:await codeHash(code),p_ct:ct});
+  try{if(window.whoNamesPub)window.whoNamesPub(true);if(window.afEmailsPub)window.afEmailsPub(true)}catch(e){}/* 4.156.2: the roster names go up with the code, so a person who joins with it can find and link their roster spot */
   Object.assign(JC(),{code,on:true,at:Date.now(),sig:jcSig(f),err:""})}
 const jcSig=f=>[f.id,unitName(),SECTIONS.map(x=>x[0]).join(",")].join("|");
 async function jcNew(){if(jcBusy||!owner())return;jcBusy=true;jcMsg="";redrawJ();
