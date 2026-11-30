@@ -1935,7 +1935,9 @@ function mergeRemote(R){const Y=S.sync;const bs=Y.baseSig||{},bm=Y.baseMem||{};
   for(const k of keys){if(SYNC_SKIP.includes(k)||k==="roster")continue;const localChanged=(k in bs)?sig(S[k])!==bs[k]:(k in S);if(!localChanged){if(k in R)S[k]=R[k];else delete S[k]}}
   const L={},RR={};S.roster.forEach(m=>L[m.id]=m);(R.roster||[]).forEach(m=>RR[m.id]=m);const out=[];const seen=new Set();
   const pick=id=>{if(seen.has(id))return;seen.add(id);const l=L[id],r=RR[id],b=bm[id];
-    if(l&&r){out.push(sig(l)!==b?l:r);return}
+    if(l&&r){let w=sig(l)!==b?l:r,o=w===l?r:l;/* 4.156.1: whole-person merge must never turn a newer status back into an older one */const rf=m=>Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0);
+      if(o.status!==w.status&&rf(o)>rf(w)){w=Object.assign({},w,{status:o.status,ut:o.ut,upd:o.upd,ckAt:o.ckAt});for(const k of ["ut","upd","ckAt"])if(w[k]===undefined)delete w[k]}
+      out.push(w);return}
     if(l&&!r){if(!b||sig(l)!==b)out.push(l);return}
     if(!l&&r){if(!b||sig(r)!==b)out.push(r)}};
   (R.roster||[]).forEach(m=>pick(m.id));S.roster.forEach(m=>pick(m.id));S.roster=out;setBase(R)}
