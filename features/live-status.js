@@ -56,7 +56,11 @@ async function push(){const w=wire();if(!w||!w.write||off||busy)return;busy=true
       /* 4.148.0: only a real update (a check-in, a hand-picked status, a leader's confirm: anything that stamps refreshed()) goes out stamped "now".
          Any other change on this phone (the app tidying a note, clearing a finished status on an old copy) rides one tick after the time this phone last
          agreed with the server, so it lands only if nobody has changed that person since and can never cover a newer status from another phone. */
-      const t=last?(refreshed(m)>(+last.t||0)?Date.now():(+last.t||0)+1):Math.max(1,refreshed(m))||1;
+      /* 4.156.1: a real update goes out stamped with WHEN IT WAS MADE (refreshed), never with the time this push happens to run.
+         Before, a pick that was sent late (phone asleep, offline, push busy) was stamped "now" at send time, so it beat a newer
+         status another phone had set in between and put the person back to the old status. */
+      const rf=refreshed(m);
+      const t=last?(rf>(+last.t||0)?Math.min(rf,Date.now()+60000):(+last.t||0)+1):Math.max(1,rf)||1;
       items.push({p,s:w.sec||m.sec,c:await fdEnc(w.ek,f),t,_sg:sg})}
     if(!items.length)return;
     for(let i=0;i<items.length;i+=100){const part=items.slice(i,i+100);

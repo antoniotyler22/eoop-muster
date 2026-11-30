@@ -241,8 +241,12 @@ async function claim(){const A=window.AUTH;if(!A||!A.rpc)return {n:0};const em=S
   return {n,f:last,email:em}}
 window.afClaim=claim;
 async function afterSignIn(){let wanted=false;try{wanted=sessionStorage.getItem("af-join-signin")==="1";sessionStorage.removeItem("af-join-signin")}catch(e){}
+  /* 4.156.1: the flag also lives in localStorage (with the time): sign-in leaves the app for Apple/Google and iPhone can reload or restart the page on the way back, which wiped the session-only flag, so the typed team code was silently ignored. */
+  try{const t=+localStorage.getItem("af-join-signin-t")||0;if(t&&Date.now()-t<30*60000)wanted=true;localStorage.removeItem("af-join-signin-t")}catch(e){}
+  let pend="";try{pend=localStorage.getItem("af-join-code")||""}catch(e){}
+  if(pend&&codeOK(pend))wanted=true;
   if(!wanted)return;/* only Apple/Google sign-ins and sign-ins started from Join a team look for a roster spot */
-  let pend="";try{pend=localStorage.getItem("af-join-code")||"";localStorage.removeItem("af-join-code")}catch(e){}
+  try{localStorage.removeItem("af-join-code")}catch(e){}
   try{const r=await claim();
     if(pend&&codeOK(pend)){if(r.n)toast("Found you on "+(r.f&&r.f.unit||"your team")+"'s roster.");const ok=await codeLookup(pend,t=>toast(t));if(ok)return;view="askjoin";jMsg="That code didn't work. Check it and try again.";render();return}
     if(r.n){view="feed";render();toast("Found you on "+(r.f&&r.f.unit||"your team")+"'s roster. You're in.");setTimeout(()=>offerCode(r.email),900);return}
@@ -251,7 +255,7 @@ async function afterSignIn(){let wanted=false;try{wanted=sessionStorage.getItem(
 window.addEventListener("af-signed-in",()=>{setTimeout(afterSignIn,300)});
 function oauth(p){const on=$("#pvCodeOn");try{localStorage.removeItem("af-join-code")}catch(e){}
   if(on&&on.checked){const c=cleanCode(($("#pvCode")||{}).value);if(!codeOK(c)){toast("Type your 6-character team code, or untick it.");const i=$("#pvCode");if(i)i.focus();return}try{localStorage.setItem("af-join-code",c)}catch(e){}}
-  try{sessionStorage.setItem("af-join-signin","1")}catch(e){}
+  try{sessionStorage.setItem("af-join-signin","1")}catch(e){}try{localStorage.setItem("af-join-signin-t",String(Date.now()))}catch(e){}
   const back=window.NATIVE?"accountedfor://auth":PUB();const u=SB.url+"/auth/v1/authorize?provider="+p+"&redirect_to="+encodeURIComponent(back);
   if(window.NATIVE)window.open(u);else location.href=u}
 window.afOauth=oauth;

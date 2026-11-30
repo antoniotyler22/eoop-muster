@@ -22,9 +22,10 @@ function stamp(){if(!real()||mute)return;const a=actor(),now=Date.now();
    something else, like a phone number) used to send a fresh check-in back to Off Hand. Whoever set the status last wins. */
 const FIELDS=["status","start","end","loc","detail","ckAt","by"];
 {const _mr=mergeRemote;mergeRemote=function(){mute++;const before=new Map();
-  try{for(const m of S.roster||[])if(m&&m.by&&m.id!=null)before.set(m.id,JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,m[f]])))))}catch(e){}
+  try{for(const m of S.roster||[])if(m&&m.by&&m.id!=null)before.set(m.id,Object.assign(JSON.parse(JSON.stringify(Object.fromEntries(FIELDS.map(f=>[f,m[f]])))),{_rf:Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0)}))}catch(e){}
   try{return _mr.apply(this,arguments)}
-  finally{try{for(const m of S.roster||[]){const b=before.get(m.id);if(!b||!b.by)continue;if(!m.by||(+b.by.t||0)>(+m.by.t||0)){for(const f of FIELDS){if(b[f]===undefined)delete m[f];else m[f]=b[f]}}}}catch(e){}
+  finally{try{for(const m of S.roster||[]){const b=before.get(m.id);if(!b||!b.by)continue;if(Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0)>b._rf)continue; /* 4.156.1: the other phone's status was made later; the by-stamp alone must not bring the old one back */
+      if(!m.by||(+b.by.t||0)>(+m.by.t||0)){for(const f of FIELDS){if(b[f]===undefined)delete m[f];else m[f]=b[f]}}}}catch(e){}
     mute--;try{take()}catch(e){}}}}
 take();
 /* run something that saves without stamping the changes as made here (changes that arrive from the server) */
