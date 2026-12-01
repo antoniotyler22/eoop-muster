@@ -7,7 +7,7 @@
 function expire(){if(!Array.isArray(S.roster)||S.source==="sample"||typeof backNow!=="function")return 0;const today=dkey();const who=[];
   for(const m of S.roster){if(!m||m.sec==="ATT"||m.status==="On Hand"||!AWAY.includes(m.status))continue;const e=isoOf(m.end)||"";if(!/^\d{4}-\d{2}-\d{2}$/.test(e)||e>=today)continue;
     if(m.noAuto&&m.noAuto===m.end)continue; // someone undid the auto-return for these dates: leave them be until the dates change
-    const was=backNow(m);m.autoBack=Date.now();who.push(m.rank+" "+lastOf(m)+" ("+(SHORT[was]||was)+" thru "+short(parseD(e))+")")}
+    const was=backNow(m);m.autoBack=Date.now();m.by={w:"auto",n:"dates ended",t:m.autoBack};/* 4.157.0: not credited to whoever's phone ran the check */who.push(m.rank+" "+lastOf(m)+" ("+(SHORT[was]||was)+" thru "+short(parseD(e))+")")}
   if(who.length){S.secAt=S.secAt||{};for(const m of S.roster)if(m.autoBack&&Date.now()-m.autoBack<5000)S.secAt[m.sec]=Date.now();
     try{actAdd("↩",who.length===1?who[0]+" is back: the dates ended":who.length+" back, dates ended: "+who.slice(0,4).join(", ")+(who.length>4?"…":""),"board")}catch(e){}
     save();try{if(S.board&&typeof rpPublish==="function")rpPublish(true)}catch(e){}}

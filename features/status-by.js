@@ -32,12 +32,16 @@ take();
 window.byQuiet=fn=>{mute++;try{return fn()}finally{mute--;try{take()}catch(e){}}};
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")};
 window.byLabel=m=>{const b=m&&m.by;if(!b||!b.t)return "";
+  if(b.w==="auto")return "Auto: "+(b.n||"automatic change")+" · "+hhmm(b.t);
   return b.w==="self"?"✓ Self check-in · "+hhmm(b.t)+(b.c&&b.c!=="auto"?" · confirmed by "+b.c:""):"Set by "+(b.n||"a leader")+(b.r?" · "+String(b.r).slice(0,24):"")+" · "+hhmm(b.t)};
+/* 4.157.0: a status that went stale (15 hrs, or its dates ended) says so in red, with when, and who set the last one */
+const full=m=>{const l=window.byLabel(m);let s="";try{s=typeof window.ckStaleInfo==="function"?window.ckStaleInfo(m):""}catch(e){}return {l,s,text:s?"⚠ "+s+(l?" · last: "+l:""):l}};
 function paint(){if(!real())return;
-  for(const m of S.roster){const l=window.byLabel(m);if(!l)continue;const who=document.querySelector('.m [data-pcard="'+(window.CSS&&CSS.escape?CSS.escape(m.id):m.id)+'"]');if(!who)continue;
+  for(const m of S.roster){const f=full(m);if(!f.text)continue;const who=document.querySelector('.m [data-pcard="'+(window.CSS&&CSS.escape?CSS.escape(m.id):m.id)+'"]');if(!who)continue;
     const row=who.closest(".m");if(!row||row.querySelector(".by-t"))continue;
-    who.insertAdjacentHTML("afterend",`<div class="note by-t" style="margin:1px 0 0;font-size:11px;${m.by.w==="self"?"color:var(--s-onhand)":""}">${esc(l)}</div>`)}}
+    const col=f.s?"color:var(--stR,#e5372e);font-weight:700":m.by&&m.by.w==="self"?"color:var(--s-onhand)":"";
+    (who.closest(".nmrow")||who).insertAdjacentHTML("afterend",`<div class="note by-t${f.s?" by-red":""}" style="margin:1px 0 0;font-size:11px;${col}">${esc(f.text)}</div>`)}}
 {const _r=render;render=function(){const r=_r.apply(this,arguments);try{paint();paintCard()}catch(e){}return r}}
-function paintCard(){if(view!=="p"||typeof pid==="undefined")return;const m=S.roster.find(x=>x.id===pid);const l=window.byLabel(m);const main=$("#main");if(!l||!main||main.querySelector(".by-c"))return;
-  const pick=main.querySelector(".pick");const host=pick&&pick.parentElement;if(host)host.insertAdjacentHTML("afterbegin",`<div class="note by-c" style="margin:0 0 6px">${esc(l)}</div>`)}
+function paintCard(){if(view!=="p"||typeof pid==="undefined")return;const m=S.roster.find(x=>x.id===pid);const f=full(m);const main=$("#main");if(!f.text||!main||main.querySelector(".by-c"))return;
+  const pick=main.querySelector(".pick");const host=pick&&pick.parentElement;if(host)host.insertAdjacentHTML("afterbegin",`<div class="note by-c" style="margin:0 0 6px;${f.s?"color:var(--stR,#e5372e);font-weight:700":""}">${esc(f.text)}</div>`)}
 })();

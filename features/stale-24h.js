@@ -31,6 +31,14 @@ const onHandN=()=>(S.roster||[]).filter(m=>m&&m.status==="On Hand"&&m.sec!=="ATT
 function offBtns(){if(!canReset())return "";const R=reset();
   return `<div id="offRow" style="margin:8px 4px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="chip" id="offReset" style="cursor:pointer;min-height:40px">${offArm?"Tap again: set "+onHandN()+" On Hand to Off Hand":"Set everyone Off Hand"}</button>${R?`<button class="chip" id="offUndo" style="cursor:pointer;min-height:40px">Undo reset</button>`:""}</div><div class="note" style="margin:4px 4px 0">${R?"Reset at "+new Date(R).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+". Each person goes back to On Hand when they check in.":"Test that everyone is checking in: everyone On Hand shows Off Hand until they check in again."}</div>`}
 window.ckStale=m=>isStale(m);
+/* 4.157.0: a stale status shows in red with why and since when. Two kinds: Off Hand (no check-in or update in 15 hrs, or the Set everyone Off Hand reset)
+   and "Dates ended" (an away status whose thru date passed but wasn't sent back On Hand: an undone auto-return). Both need a new status. */
+const hh=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")};
+function datesEnded(m){if(!real()||!m||m.sec==="ATT"||!AWAY.includes(m.status))return false;const e=isoOf(m.end)||"";return /^\d{4}-\d{2}-\d{2}$/.test(e)&&e<dkey()}
+window.ckStaleInfo=m=>{try{if(isStale(m)){const t=touched(m),R=reset();
+    if(R&&m.status==="On Hand"&&t<=R)return "Off Hand since "+hh(R)+" · set by Set everyone Off Hand · needs a check-in";
+    return "Off Hand since "+hh(t+DAY)+" · no check-in or update in 15 hrs · update status"}
+  if(datesEnded(m)){const d=parseD(m.end);return "Dates ended"+(d?" "+short(d):"")+" · update this status"}}catch(e){}return ""};
 /* 4.120.2: the last-update time travels with the roster (ut) so every phone with a link agrees on who is Off Hand */
 window.ckTouched=touched;
 window.ckStaleList=()=>{if(!on()||!real())return[];const p=pending();return S.roster.filter(m=>isStale(m,p))};
@@ -50,8 +58,8 @@ function oldNotes(){if(!real()||!Array.isArray(S.roster))return;let n=0;
     const w=/^leave/i.test(d)?"Leave":/^(tad|fap)/i.test(d)?"TAD":/^field/i.test(d)?"Operation":"SIQ";
     if(m.status!==w){delete m.detail;n++}}
   if(n){try{save()}catch(e){}}}
-function tagRows(){if(!on()||!real())return;const p=pending();
-  for(const m of S.roster){if(!isStale(m,p))continue;const who=document.querySelector('.m [data-pcard="'+(window.CSS&&CSS.escape?CSS.escape(m.id):m.id)+'"]');if(!who)continue;
+function tagRows(){if(!real())return;const p=pending();
+  for(const m of S.roster){if(!isStale(m,p)){if(datesEnded(m)){const w=document.querySelector('.m [data-pcard="'+(window.CSS&&CSS.escape?CSS.escape(m.id):m.id)+'"]'),r=w&&w.closest(".m");if(r)r.classList.add("st24")}continue}if(!on())continue;const who=document.querySelector('.m [data-pcard="'+(window.CSS&&CSS.escape?CSS.escape(m.id):m.id)+'"]');if(!who)continue;
     const row=who.closest(".m");if(row){row.style.setProperty("--sc","var(--warn)");row.classList.add("st24")}
     const pill=row&&row.querySelector('.pill[data-pick="s"]');if(pill){pill.style.setProperty("--pc","var(--warn)");const lb=pill.querySelector("span:last-child");if(lb)lb.textContent="Off Hand"}
     if(!who.querySelector(".st24t"))who.insertAdjacentHTML("beforeend",`<span class="tag st24t" title="Off Hand: no check-in or update in 15 hours. Last: ${esc(SHORT[m.status]||m.status)}">Off Hand</span>`)}}
@@ -76,5 +84,9 @@ window.ckOffReset=()=>reset();
 let seen="";const sig=()=>window.ckStaleList().map(m=>m.id).sort().join(",");
 {const _r2=render;render=function(){try{seen=sig()}catch(e){}return _r2.apply(this,arguments)}}
 if(typeof every==="function")every(600000,()=>{try{if(!on()||!real())return;const n=sig();if(n!==seen&&(view==="board"||view==="people"||view==="checkins")&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||"")){const y=window.scrollY;render();window.scrollTo(0,y)}}catch(e){}},"stale-24h");
-{const st=document.createElement("style");st.textContent=`.tag.st24t{color:var(--warn);font-weight:700}`;document.head.appendChild(st)}
+{const st=document.createElement("style");st.textContent=`:root{--stR:#e5372e}
+.tag.st24t{color:var(--stR);font-weight:700}
+.m.st24{box-shadow:inset 4px 0 0 var(--stR);border-color:color-mix(in srgb,var(--stR) 55%,var(--line))}
+.m.st24 .pick .pill:not(.dp){--pc:var(--stR);background:color-mix(in srgb,var(--stR) 24%,transparent);color:var(--stR);font-weight:800}
+.pc5.st24 .nm{color:var(--stR)}`;document.head.appendChild(st)}
 })();
