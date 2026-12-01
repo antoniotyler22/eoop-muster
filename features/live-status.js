@@ -11,8 +11,8 @@
    of the roster would then look like it had just changed everyone and put them back On Hand. */
 const refreshed=m=>Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0);
 /* b = who set it (self or a leader's name and when), sealed inside the record so the server never sees it */
-const byOut=m=>{const b=m.by;return b&&b.t?{w:b.w==="self"?"self":"other",n:String(b.n||"").slice(0,30),t:+b.t||0,c:b.c?String(b.c).slice(0,30):undefined}:undefined};
-const byIn=b=>b&&typeof b==="object"&&+b.t>0?{w:b.w==="self"?"self":"other",n:String(b.n||"").slice(0,30),t:Math.min(+b.t,Date.now()+60000),...(b.c?{c:String(b.c).slice(0,30)}:{})}:null;
+const byOut=m=>{const b=m.by;return b&&b.t?{w:b.w==="self"?"self":b.w==="auto"?"auto":"other",n:String(b.n||"").slice(0,30),t:+b.t||0,c:b.c?String(b.c).slice(0,30):undefined}:undefined};
+const byIn=b=>b&&typeof b==="object"&&+b.t>0?{w:b.w==="self"?"self":b.w==="auto"?"auto":"other",n:String(b.n||"").slice(0,30),t:Math.min(+b.t,Date.now()+60000),...(b.c?{c:String(b.c).slice(0,30)}:{})}:null;
 const FIELDS=m=>({st:m.status,du:dutyOf(m),s:m.start||"",e:m.end||"",l:m.loc||"",x:m.detail||"",u:refreshed(m)||0,b:byOut(m)});
 const sigOf=m=>sigF([m.status,dutyOf(m),m.start||"",m.end||"",m.loc||"",m.detail||"",refreshed(m)]);
 let busy=false,pushT=null,pidCache={},off=false;
@@ -37,7 +37,7 @@ async function pull(){const w=wire();if(!w||off)return 0;let n=0;
       const ut=Math.min(Math.max(+o.u||0,+r.t||0),Date.now()+60000);m.upd={t:ut,sec:m.sec};
       const nb=byIn(o.b);if(nb)m.by=nb;else delete m.by; /* an older phone sent no name: show nothing rather than guess */
       K[r.pid]={sg:sigOf(m),t:+r.t||0};n++;secs.add(m.sec);
-      if(before!==st)who.push({id:m.id,txt:(m.rank?m.rank+" ":"")+lastOf(m)+": "+(SHORT[st]||st)+(m.by&&m.by.t?(m.by.w==="self"?" · self check-in":" · set by "+(m.by.n||"a leader")):"")})}
+      if(before!==st)who.push({id:m.id,txt:(m.rank?m.rank+" ":"")+lastOf(m)+": "+(SHORT[st]||st)+(m.by&&m.by.t?(m.by.w==="self"?" · self check-in":m.by.w==="auto"?" · auto: "+(m.by.n||"automatic change"):" · set by "+(m.by.n||"a leader")):"")})}
     S.stAfter=after;
     /* one notification per person: it says who made the change, and tapping it opens that person's card */
     if(n){for(const x of who.slice(0,6).reverse())try{actAdd("📋",x.txt,"board");const a=(S.act||[]).find(z=>z.txt===x.txt&&!z.mid);if(a)a.mid=x.id}catch(e){}
