@@ -27,26 +27,16 @@ async function phone(srv, who) {
   return p;
 }
 
-test("dates ending sends someone back On Hand as an automatic change, not as the phone owner's", async () => {
+test("dates ending does not change the status or who set it", async () => {
   const srv = server(), a = await phone(srv, { id: "ldr", n: "SSgt Smith" });
   try {
-    const o = JSON.parse(await a.w.eval(`(()=>{const n=statusExpire();const m=S.roster.find(x=>x.id==="lee");return JSON.stringify({n,st:m.status,by:m.by,label:byLabel(m)})})()`));
-    assert.equal(o.n, 1); assert.equal(o.st, "On Hand");
-    assert.equal(o.by.w, "auto");
-    assert.match(o.label, /^Auto: dates ended · \d{4}$/);
-    assert.doesNotMatch(o.label, /Smith/);
+    const o = JSON.parse(await a.w.eval(`(()=>{const n=statusExpire();const m=S.roster.find(x=>x.id==="lee");return JSON.stringify({n,st:m.status,by:m.by})})()`));
+    assert.equal(o.n, 0); assert.equal(o.st, "Leave", "still Leave after the end date");
+    assert.equal(o.by.n, "GySgt Jones", "still set by the leader who set it");
+    // and nothing changes it later on this phone, even after a render and a sync
+    await a.w.eval(`view="UT";render();stTick()`); await sleep(300);
+    assert.equal(await a.w.eval(`S.roster.find(x=>x.id==="lee").status`), "Leave");
   } finally { await a.close(); }
-});
-
-test("the automatic label rides to the other phones", async () => {
-  const srv = server(), a = await phone(srv, { id: "ldr", n: "SSgt Smith" }), b = await phone(srv, { id: "x", n: "Col Jones" });
-  try {
-    await b.w.eval(`S.roster.find(x=>x.id==="lee").ut=0;save()`);
-    await a.w.eval(`statusExpire()`); await a.w.eval("stPush()"); await sleep(300);
-    await b.w.eval("stPull()"); await sleep(300);
-    const l = await b.w.eval(`byLabel(S.roster.find(x=>x.id==="lee"))`);
-    assert.match(l, /^Auto: dates ended/, "phone B shows the automatic label");
-  } finally { await a.close(); await b.close(); }
 });
 
 test("a stale status shows red with since-when, why, and who set the last one", async () => {
@@ -62,10 +52,10 @@ test("a stale status shows red with since-when, why, and who set the last one", 
   } finally { await a.close(); }
 });
 
-test("an away status whose dates ended and was not sent back shows red 'Dates ended'", async () => {
+test("an away status whose dates ended stays as it is and shows red 'Dates ended'", async () => {
   const srv = server(), a = await phone(srv, { id: "ldr", n: "SSgt Smith" });
   try {
-    await a.w.eval(`const m=S.roster.find(x=>x.id==="lee");m.noAuto=m.end;view="UT";render()`); await sleep(60);
+    await a.w.eval(`view="UT";render()`); await sleep(60);
     assert.match(await a.w.eval(`ckStaleInfo(S.roster.find(x=>x.id==="lee"))`), /^Dates ended .* · update this status/);
     assert.ok(a.$(".m.st24 .by-red"));
   } finally { await a.close(); }

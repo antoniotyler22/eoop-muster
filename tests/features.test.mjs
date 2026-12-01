@@ -232,6 +232,9 @@ test("clearing things off: due-outs, leave alerts, departed people and the calen
     // leave: past the end date → Back ✓ sets On Hand and the rest of the leave comes off the calendar
     // leave: past the end date → back On Hand by itself, dates/location off, rest of the leave off the calendar
     w.eval(`const m=S.roster[2];m.status="Leave";m.start="01 JAN 20";m.end="05 JAN 20";m.loc="Guam";m.cal=[{id:"cL",d:dkey(new Date(Date.now()-3*864e5)),end:dkey(new Date(Date.now()+5*864e5)),ty:"LEAVE",ti:"Leave"}];save();view="alerts";render()`);
+    // 4.157.0: the app no longer sends them back by itself; a leader taps Back (backNow) and it clears the same way
+    assert.equal(w.eval("S.roster[2].status"), "Leave", "still Leave until someone changes it");
+    w.eval("backNow(S.roster[2]);save()");
     assert.equal(w.eval("S.roster[2].status"), "On Hand");
     assert.equal(w.eval("S.roster[2].end||''"), "", "thru date gone");
     assert.equal(w.eval("S.roster[2].loc||''"), "", "location gone");
@@ -320,12 +323,14 @@ test("SIQ and Other are statuses; Other asks what's going on; status rows always
   } finally { await a.close(); }
 });
 
-test("a status whose dates ended goes back On Hand by itself; Undo sticks", async () => {
+test("a status whose dates ended stays as it is (4.157.0: no automatic return to On Hand); a leader's Back still has Undo", async () => {
   const a = await openApp();
   try {
     const w = a.w;
     w.eval(`S.source="mol";const m=S.roster[0];m.status="TAD";m.end=dkey(new Date(Date.now()-864e5));m.loc="San Diego";save();render()`);
-    assert.equal(w.eval("S.roster[0].status"), "On Hand");
+    assert.equal(w.eval("S.roster[0].status"), "TAD", "nothing sends it back On Hand by itself");
+    w.eval(`backNow(S.roster[0]);save();render()`);
+    assert.equal(w.eval("S.roster[0].status"), "On Hand", "a leader's Back sends them back");
     w.eval(`view="alerts";render()`);
     a.$("[data-unback]").click();
     w.eval(`render()`);
