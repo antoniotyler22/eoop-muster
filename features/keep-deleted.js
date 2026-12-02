@@ -9,14 +9,19 @@
 const KEEP_DAYS=365,MAX=1500;
 if(Array.isArray(window.SYNC_SKIP||(typeof SYNC_SKIP!=="undefined"&&SYNC_SKIP))&&!SYNC_SKIP.includes("rids"))SYNC_SKIP.push("rids","ridsS");
 let kdArmed=null;  // ids on the roster when a delete/remove/load was announced (logLoad); the next save notes who left
-function arm(){try{kdArmed={t:Date.now(),ids:new Set((S.roster||[]).map(m=>m.id))}}catch(e){kdArmed=null}}
+/* a leader's phone gets its list from the OIC's board, so a delete here must also be remembered by the board's id (uid),
+   or the next pull puts the person right back. Also drops a self-add the leader had made of the same person. */
+function noteLink(m){try{const L=S.link;if(!L||L.own||!m)return;const now=Date.now();L.del=L.del&&typeof L.del==="object"?L.del:{};if(m.uid)L.del[String(m.uid)]=now;
+  if(Array.isArray(L.adds)){const k=fullK(m);L.adds=L.adds.filter(x=>fullK(x)!==k);if(!L.adds.length)delete L.adds}
+  const old=now-KEEP_DAYS*864e5;for(const k of Object.keys(L.del))if(L.del[k]<old)delete L.del[k]}catch(e){}}
+function arm(){try{kdArmed={t:Date.now(),ids:new Set((S.roster||[]).map(m=>m.id)),info:new Map((S.roster||[]).map(m=>[m.id,{uid:m.uid,name:m.name,rank:m.rank}]))}}catch(e){kdArmed=null}}
 window.kdArm=arm;
 /* an explicit delete of these ids (used by paths that don't go through logLoad) */
-window.kdDelete=ids=>{S.gone=S.gone&&typeof S.gone==="object"?S.gone:{};S.back=S.back&&typeof S.back==="object"?S.back:{};const now=Date.now();for(const id of [].concat(ids||[])){if(!id)continue;S.gone[String(id)]=now;delete S.back[String(id)]}};
+window.kdDelete=ids=>{S.gone=S.gone&&typeof S.gone==="object"?S.gone:{};S.back=S.back&&typeof S.back==="object"?S.back:{};const now=Date.now();for(const id of [].concat(ids||[])){if(!id)continue;noteLink((S.roster||[]).find(x=>String(x.id)===String(id)));S.gone[String(id)]=now;delete S.back[String(id)]}};
 function track(){if(!Array.isArray(S.roster))return;const now=Date.now();const cur=new Set(S.roster.map(m=>m.id));S.gone=S.gone&&typeof S.gone==="object"?S.gone:{};S.back=S.back&&typeof S.back==="object"?S.back:{};
   if(S.source==="sample"){S.rids=[...cur];S.ridsS=1;kdArmed=null;return}
   // only an announced delete/remove/load (within the last minute) notes who left; a status change or a sync never does
-  if(kdArmed){if(now-kdArmed.t>60000)kdArmed=null;else{let n=0;for(const id of kdArmed.ids)if(!cur.has(id)){S.gone[id]=now;delete S.back[id];n++}if(n)kdArmed=null}}
+  if(kdArmed){if(now-kdArmed.t>60000)kdArmed=null;else{let n=0;for(const id of kdArmed.ids)if(!cur.has(id)){S.gone[id]=now;delete S.back[id];noteLink(kdArmed.info&&kdArmed.info.get(id));n++}if(n)kdArmed=null}}
   for(const id of cur)if(S.gone[id]){delete S.gone[id];S.back[id]=now}
   const ks=Object.keys(S.gone);if(ks.length){const old=now-KEEP_DAYS*864e5;for(const k of ks)if(S.gone[k]<old)delete S.gone[k];
     const left=Object.keys(S.gone);if(left.length>MAX)left.sort((a,b)=>S.gone[a]-S.gone[b]).slice(0,left.length-MAX).forEach(k=>delete S.gone[k])}

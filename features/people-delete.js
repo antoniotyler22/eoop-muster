@@ -18,7 +18,7 @@ function delPerson(id){const m=S.roster.find(x=>x.id===id);if(!m)return;
   S.roster=S.roster.filter(x=>x.id!==id);armed=null;
   if(typeof logLoad==="function")try{logLoad("Removed people",m.rank+" "+lastOf(m))}catch(e){}
   save();try{if(S.board)rpPublish(true)}catch(e){}
-  toast(m.rank+" "+lastOf(m)+" deleted"+(keep&&m.pk?". Their link now opens "+keep.rank+" "+lastOf(keep)+".":""));return keep}
+  toast(m.rank+" "+lastOf(m)+" deleted"+(S.link&&!S.link.own?" from this phone. Your OIC's list still has them.":"")+(keep&&m.pk?". Their link now opens "+keep.rank+" "+lastOf(keep)+".":""));return keep}
 
 /* the person card: duplicate warning on top, Delete at the bottom */
 {const _rp=renderPerson;renderPerson=function(){_rp.apply(this,arguments);const m=S.roster.find(x=>x.id===pid);const main=$("#main");if(!m||!main||!canEdit())return;
