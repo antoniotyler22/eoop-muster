@@ -1314,6 +1314,7 @@ async function rosterPull(force){const L=S.link;if(!L||!L.rk2||rpullBusy)return;
       if(chg.length)actAdd("↓",(L.unit||"Company")+" changed: "+chg.slice(0,6).join(", "),"board");next=S.roster}
     else next=o.ms.slice(0,600).map(x=>{const m={};for(const k of RPF)if(k!=="due"&&x[k]!=null)m[k]=String(x[k]).slice(0,120);if(x.due)m.due=sanDue(x.due);const ouid=m.id;m.uid=ouid;m.sec=whole?(/^[A-Z0-9]{1,6}$/.test(m.sub||"")?m.sub:"HQ"):L.mysec;if(whole)delete m.sub;if(!STATUSES.includes(m.status))m.status="On Hand";
       const old=byId[ouid]||(whole&&byN[fullK(m)]&&byN[fullK(m)]!=="dup"?byN[fullK(m)]:null);if(old){m.id=old.id;if(whole&&!takeSt&&old.sec)m.sec=old.sec;for(const k of Object.keys(old))if(!(k in m)&&!RPF.includes(k))m[k]=old[k];if(!takeSt){m.status=old.status;m.duty=dutyOf(old);for(const k of ["start","end","loc","detail","due"]){if(old[k])m[k]=old[k];else delete m[k]}}}return m});
+    if(!own&&L.del)next=next.filter(m=>!(m.uid&&L.del[String(m.uid)]));  // people this leader deleted stay deleted
     if(!own&&(S.source==="sample"||(whole&&S.source!=="link"))){S.roster=[];S.source="link";S.loadedAt=dtg(new Date())}
     if(whole&&!own){const codes=[...new Set(next.map(m=>m.sec).filter(c=>c!=="ATT"))];const nm={};MIL_SECS.concat(SECTIONS).forEach(x=>{nm[x[0]]=nm[x[0]]||x[1]});
       const ord=MIL_SECS.map(x=>x[0]);codes.sort((a,b)=>(ord.indexOf(a)<0?99:ord.indexOf(a))-(ord.indexOf(b)<0?99:ord.indexOf(b)));const nw=(codes.length?codes:["HQ"]).slice(0,10).map(c=>[c,nm[c]||c]);
