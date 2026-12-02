@@ -70,10 +70,11 @@ function panel(title,id,n){const L=upcoming(n);if(!L.length)return "";
   return `<div class="panel" id="${id}"><b>${esc(title)}</b>${L.map(e=>`<div class="rrow" style="--sc:var(--line)"><div class="who"><b>${esc(e.ti)}</b><div class="ph">${esc(when(e))} · ${esc(label(e))}${e.no?" · "+esc(e.no):""}</div></div></div>`).join("")}
     ${held()?`<button class="btn alt" id="ctIcs" style="width:100%">Export these (.ics)</button>`:""}</div>`}
 window.calTeamPanel=panel;
-{const _r=render;render=function(){const r=_r.apply(this,arguments);try{const m=$("#main");if(!m)return r;
+{const _r=render;render=function(){const sn=afSnap($("#main"));const r=_r.apply(this,arguments);try{const m=$("#main");if(!m)return r;
   if(held()&&(view==="cal"||view==="mecal")&&!document.getElementById("ctPanel"))m.insertAdjacentHTML("beforeend",panel("Team events you can see","ctPanel",30));
   if(held()&&["today","board","mypg","me"].includes(view)&&!document.getElementById("ctHome"))m.insertAdjacentHTML("beforeend",panel("Coming up","ctHome",4));
-  if(view==="feed"&&!document.getElementById("ctFeed")){const L=upcoming(3);if(L.length)m.insertAdjacentHTML("afterbegin",`<div class="note" id="ctFeed" style="margin:8px 4px">📅 Coming up: ${L.map(e=>esc(e.ti)+" ("+esc(when(e))+(e.sc?" · "+esc(e.sc):"")+")").join(" · ")}</div>`)}}catch(e){}return r}}
+  if(view==="feed"&&!document.getElementById("ctFeed")){const L=upcoming(3);if(L.length)m.insertAdjacentHTML("afterbegin",`<div class="note" id="ctFeed" style="margin:8px 4px">📅 Coming up: ${L.map(e=>esc(e.ti)+" ("+esc(when(e))+(e.sc?" · "+esc(e.sc):"")+")").join(" · ")}</div>`)}
+  afSettle(m,sn,view);if(window.ONLINE&&ONLINE.paint)ONLINE.paint()}catch(e){}return r}}
 document.addEventListener("click",e=>{if(!e.target.closest||!e.target.closest("#ctIcs"))return;e.stopImmediatePropagation();const L=visible();if(!L.length){toast("Nothing to export.");return}
   const z=s=>String(s||"").replace(/[\\,;]/g,m=>"\\"+m).replace(/\n/g,"\\n");const dd=s=>String(s).replace(/-/g,"");
   const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Accounted For//Team events//EN"].concat(L.flatMap((x,i)=>["BEGIN:VEVENT","UID:af-"+(x.eid||i)+"@accountedforteam.com","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").replace(/\.\d+/,""),

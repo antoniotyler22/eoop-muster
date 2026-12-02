@@ -47,20 +47,23 @@ window.addEventListener("online",()=>{O.wait=2000;connect()});
 const ago=t=>{const s=Math.max(0,Math.round((Date.now()-t)/1000));if(s<90)return "just now";const m=Math.round(s/60);if(m<60)return m+" min ago";const h=Math.round(m/60);return h<24?h+" hr ago":"yesterday"};
 let busy=false,pend=0;
 function schedule(){if(pend)return;pend=requestAnimationFrame(()=>{pend=0;paint()})}
-function paint(){const main=document.getElementById("main");if(!main)return;busy=true;try{
+/* 4.157.3: dots are painted in the same frame as the redraw (render calls O.paint) and only repainted when who is online changes */
+function paint(){const main=document.getElementById("main");if(!main)return;
+  const head=main.querySelector(".sechead h2"),rows=[...main.querySelectorAll(".list .m [data-pcard]")],ring=main.querySelector(".pg-head .mp-ring");
+  const sig=[...O.ids].sort().join(",")+"|"+Object.keys(O.left).sort().map(k=>k+":"+Math.floor(O.left[k]/6e4)).join(",")+"|"+(ring?Math.floor(Date.now()/6e4):"")+"|"+(typeof pid!=="undefined"?pid:"");
+  if((head&&rows.length||ring)&&(!(head&&rows.length)||head.dataset.ol===sig)&&(!ring||ring.dataset.ol===sig))return;
+  busy=true;try{
   main.querySelectorAll(".ol-dot,.ol-tag,.ol-sum,.ol-seen").forEach(e=>e.remove());
   main.querySelectorAll(".ol").forEach(e=>e.classList.remove("ol"));
   /* section screen */
-  const head=main.querySelector(".sechead h2"),rows=[...main.querySelectorAll(".list .m [data-pcard]")];
-  if(head&&rows.length){let n=0;
+  if(head&&rows.length){head.dataset.ol=sig;let n=0;
     rows.forEach(el=>{const m=(S.roster||[]).find(x=>x.id===el.dataset.pcard);if(!isOn(m))return;n++;
       const row=el.closest(".m");row.classList.add("ol");el.insertAdjacentHTML("beforeend",`<i class="ol-dot" aria-hidden="true"></i><span class="ol-tag">Online</span>`)});
     const bar=Math.round(100*n/rows.length);
     const anchor=main.querySelector(".sechead");
     anchor.insertAdjacentHTML("afterend",`<div class="ol-sum" role="status"><span><i aria-hidden="true"></i>${n} of ${rows.length} online</span><div class="ol-bar"><b style="width:${bar}%"></b></div></div>`)}
   /* person's page */
-  const ring=main.querySelector(".pg-head .mp-ring");
-  if(ring&&typeof pid!=="undefined"){const m=(S.roster||[]).find(x=>x.id===pid);const st=main.querySelector(".pg-head .mp-st");
+  if(ring&&typeof pid!=="undefined"){ring.dataset.ol=sig;const m=(S.roster||[]).find(x=>x.id===pid);const st=main.querySelector(".pg-head .mp-st");
     if(isOn(m)){ring.classList.add("ol");ring.insertAdjacentHTML("beforeend",`<i class="ol-dot big" aria-hidden="true"></i>`);
       if(st)st.insertAdjacentHTML("afterend",`<div class="ol-seen"><span class="ol-tag"><i aria-hidden="true"></i>Online now</span></div>`)}
     else if(m&&O.left[m.id]&&st)st.insertAdjacentHTML("afterend",`<div class="ol-seen"><span class="ol-off">Seen ${ago(O.left[m.id])}</span></div>`)}
@@ -86,6 +89,7 @@ const css=document.createElement("style");css.textContent=`:root{--ol:#2f6bff;--
 document.head.appendChild(css);
 
 /* tests and screenshots can set who's online without a connection */
+O.paint=paint;
 O.set=ids=>setIds(new Set(ids));
 setTimeout(connect,1500);
 })();
