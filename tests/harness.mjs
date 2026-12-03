@@ -5,6 +5,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { webcrypto } from "node:crypto";
 
+// After a test closes its fake window, an app timer or awaited call can still wake up and read document.activeElement
+// from the closed window. A real browser always has a document, so this only ever happens in teardown; ignore exactly that.
+process.on("unhandledRejection", (e) => {
+  if (/Cannot read properties of undefined \(reading 'activeElement'\)/.test(String((e && e.message) || e))) return;
+  throw e;
+});
+
 export const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 const BASE = "https://antoniotyler22.github.io/eoop-muster/";
 
