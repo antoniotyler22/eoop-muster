@@ -165,7 +165,7 @@ test("tour and examples: leaders see an example My page with Check in; members' 
     a.w.Element.prototype.scrollIntoView = function () {};
     // jsdom has no layout: give every element a size so the tour can light it up
     a.w.Element.prototype.getBoundingClientRect = function () { return { left: 10, top: 10, width: 100, height: 40, right: 110, bottom: 50, x: 10, y: 10 }; };
-    const titles = async () => { const out = []; for (let i = 0; i < 20; i++) { await sleep(450); const t = a.$("#tour .tr-t"); if (!t || a.$("#tour").hidden) break; out.push(t.textContent); const nx = a.$('#tour [data-tr="next"]'); if (nx.hidden) break; nx.click(); } return out; };
+    const titles = async () => { const out = []; await waitFor(() => a.$("#tour .tr-t") && !a.$("#tour").hidden, 8000).catch(() => {}); for (let i = 0; i < 20; i++) { await sleep(450); const t = a.$("#tour .tr-t"); if (!t || a.$("#tour").hidden) break; out.push(t.textContent); const nx = a.$('#tour [data-tr="next"]'); if (nx.hidden) break; nx.click(); } return out; };
     // member, on My page: walk through this screen
     a.w.eval("startScreenTour()");
     const m = await titles();
