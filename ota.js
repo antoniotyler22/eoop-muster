@@ -15,7 +15,7 @@ Object.defineProperty(O,"bin",{get:()=>O._bin||String(window.AV||"0"),set:v=>{O.
 Object.defineProperty(O,"run",{get:()=>O._run||O.bin,set:v=>{O._run=v},enumerable:true});
 const BAD="eop-ota-bad";
 const cmp=(a,b)=>{const x=String(a||"0").split(".").map(Number),y=String(b||"0").split(".").map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d<0?-1:1}return 0};
-O.cmp=cmp;O.reload=()=>location.reload();
+O.cmp=cmp;O.reload=()=>{try{window.afKeepView&&window.afKeepView()}catch(e){}location.reload()};
 const bad=()=>{try{return localStorage.getItem(BAD)||""}catch(e){return ""}};
 const markBad=v=>{try{localStorage.setItem(BAD,v)}catch(e){}};
 

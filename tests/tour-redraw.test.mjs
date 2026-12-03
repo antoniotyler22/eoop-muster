@@ -11,7 +11,7 @@ test("tour: when the app redraws the tab bar, the lit-up button is found again a
     await sleep(400);
     const before = a.$('#tabbar [data-tab="people"]');
     assert.ok(before);
-    a.w.eval(`renderTabs()`); // the app redraws the bar: the old button is gone
+    a.w.eval(`$("#tabbar .in")._afs=null;renderTabs()`); // the bar changes (e.g. a new badge): the old button is gone
     await sleep(200);
     const after = a.$('#tabbar [data-tab="people"]');
     assert.notEqual(before, after, "the bar really was redrawn");

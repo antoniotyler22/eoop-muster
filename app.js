@@ -325,7 +325,23 @@ function save(){secTouch();storageOK=persistState();if(S.link&&typeof linkSchedu
 
 let view="board", armed=null, query="";
 const h0=(location.hash||"").slice(1).toLowerCase();
-if(["board","hq","he","ce","ord","ut","att","pt","w6","text","data","muster","alerts","recall","events","armory","rollup","live","send","feed","trends","ready","duty","cal","log","me","sys","today","ask","people","tools","co","act","teams","invite","checkins","logins","visitors","dash","integ","acct","owner","safety"].includes(h0)||(Array.isArray(S.secs)&&S.secs.some(x=>String(x[0]).toLowerCase()===h0))) view=h0;
+const VIEW_OK=v=>["board","hq","he","ce","ord","ut","att","pt","w6","text","data","muster","alerts","recall","events","armory","rollup","live","send","feed","trends","ready","duty","cal","log","me","sys","today","ask","people","tools","co","act","teams","invite","checkins","logins","visitors","dash","integ","acct","owner","safety"].includes(v)||(Array.isArray(S.secs)&&S.secs.some(x=>String(x[0]).toLowerCase()===v));
+if(VIEW_OK(h0)) view=h0;
+/* 4.157.3: a reload we start ourselves (new version, Restart) comes back on the screen you were on, not Home. Only touches an empty or plain-screen hash, so join/login links are left alone. */
+window.afKeepView=function(){try{const h=(location.hash||"").slice(1).toLowerCase();if(h&&!VIEW_OK(h))return;if(VIEW_OK(view))history.replaceState(null,"",location.pathname+location.search+"#"+view)}catch(e){}};
+/* 4.157.3: redraw helpers. A background refresh that produces the same screen puts the old nodes back (no repaint, no flicker, images and scroll stay). */
+/* Other features add chips/dots/classes a moment after each draw, so the new draw is compared with the previous draw as it was BEFORE those additions (el._afr). Same screen, same raw draw, and no tap or key in the last 1.5 s (so a draw the person caused still resets the screen) = put the old nodes, extras included, back. */
+["pointerdown","touchstart","keydown","input","change","click"].forEach(t=>document.addEventListener(t,()=>{window.__afUT=Date.now()},true));
+window.afSnap=el=>el?{k:Array.from(el.childNodes)}:null;
+/* Features that add things after a draw read the saved state, so the old nodes only come back when the saved state is also unchanged (timestamps ignored). Computed only for background draws; a draw the person caused clears it, so the next background draw repaints once and the one after is skipped. */
+window.afSig=()=>{try{return JSON.stringify(S,(k,x)=>typeof x==="number"&&x>1e9?0:typeof x==="string"&&/^\d{4}-\d\d-\d\dT\d\d:/.test(x)?"":x)}catch(e){return String(Math.random())}};
+window.afSettle=(el,sn,v)=>{try{const cur=el.innerHTML,ae=document.activeElement;
+  const bg=Date.now()-(window.__afUT||0)>1500&&!(ae&&el.contains(ae)&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+  if(!bg){el._afr=cur;el._afv=v;el._afg=null;return false}
+  const g=afSig();
+  if(sn&&el._afv===v&&el._afr===cur&&el._afg===g){el.replaceChildren(...sn.k);return true}
+  el._afr=cur;el._afv=v;el._afg=g}catch(e){}return false};
+window.afSetH=(el,h)=>{if(!el)return false;if(el._afh===h&&el.innerHTML===el._afs)return false;el.innerHTML=h;el._afh=h;el._afs=el.innerHTML;return true};
 
 const $=s=>document.querySelector(s);
 
@@ -423,7 +439,7 @@ function sorted(list){return list.slice().sort((a,b)=>rankIdx(a.rank)-rankIdx(b.
 function renderTabs(){renderShell();
   const {c,T}=counts();
   const items=[["board","BOARD",T["On Hand"]+"/"+T.total]].concat(SECTIONS.map(([k])=>[k.toLowerCase(),k,c[k]["On Hand"]+"/"+c[k].total])).concat([["att","ATT","+"+c.ATT.total]]);
-  $("#tabs").innerHTML=items.map(([id,lbl,sub])=>`<button role="tab" data-v="${id}" aria-selected="${view===id}">${lbl}<small>${sub}</small></button>`).join("");
+  afSetH($("#tabs"),items.map(([id,lbl,sub])=>`<button role="tab" data-v="${id}" aria-selected="${view===id}">${lbl}<small>${sub}</small></button>`).join(""));
   {const mm=memberMode();document.body.classList.toggle("member-mode",mm);const bt=$("#bToday");if(bt){bt.hidden=!(mm||S.me||S.feeds.some(f=>!f.lk));bt.setAttribute("aria-pressed",view==="today")}}$("#b6W").setAttribute("aria-pressed",view==="w6");$("#bFeed").setAttribute("aria-pressed",view==="feed");{const n=fdUnread();const fb=$("#fdBadge");if(fb){fb.hidden=!n;fb.textContent=n>9?"9+":n}}$("#bPT").setAttribute("aria-pressed",view==="pt");$("#bText").setAttribute("aria-pressed",view==="text");$("#bData").setAttribute("aria-pressed",view==="data");
   $("#dtg").textContent="As of "+new Date().toLocaleString([],{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});{const wb=$("#wsBar");if(wb){const cur=S.wsCur||"plt";wb.innerHTML=(S.ws&&Object.keys(S.ws).length)||(cur==="co"&&!S.role)?[["plt","PLT"],["co","CO"]].map(([k,l])=>`<button data-wsgo="${k}" aria-pressed="${k===cur}" aria-label="${k==="co"?"Company":"Platoon"} view">${l}</button>`).join(""):cur==="co"?`<button aria-pressed="true" disabled>COMPANY</button>`:""}}
   {const tp=document.querySelector(".top");if(tp)document.documentElement.style.setProperty("--hdr",tp.offsetHeight+"px")}
@@ -1021,7 +1037,7 @@ async function refreshAll(quiet){if(refBusy)return;refBusy=true;const b=$("#hRef
   if(S.board){add(()=>rpPublish());}if(S.roster.some(m=>m.pk))add(()=>mpPublish());
   let newer=false;try{const t=await (await fetch("sw.js",{cache:"no-store"})).text();const v=(t.match(/eop-numbers-v\d+/)||[])[0];const ks=await caches.keys();newer=!!v&&ks.some(k=>/^eop-numbers-v/.test(k))&&!ks.includes(v);if(newer){const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}}catch(e){}
   refBusy=false;if(b)b.classList.remove("spin");
-  if(newer){toast("New version of the app. Reloading…");setTimeout(()=>location.reload(),1200);return}
+  if(newer){if(Date.now()-T0<8000){toast("New version of the app. Reloading…");setTimeout(()=>{afKeepView();location.reload()},1200)}else updPrompt();return}
   const y=window.scrollY;const a=document.activeElement&&document.activeElement.tagName;if(a!=="INPUT"&&a!=="TEXTAREA"){render();window.scrollTo(0,y)}
   const errs=[S.board&&S.board.err,S.link&&(S.link.perr||S.link.err),S.me&&S.me.err,S.sync&&S.sync.err,...S.feeds.map(f=>f.err)].filter(Boolean);
   if(!quiet)toast(errs.length?"Updated, with a problem: "+String(errs[0]).slice(0,70):"Up to date · "+String(new Date().getHours()).padStart(2,"0")+String(new Date().getMinutes()).padStart(2,"0"))}
@@ -1419,12 +1435,12 @@ function tabsList(){if(memberMode()){const t=[["today","Today","today"],["feed",
   return [["home","Home","home"],["feed","Word of Mouth","feed"],["people","People","people"],["plan","Plan","plan"],["tools","Tools","tools"]]}
 function tabBadge(k){if(k==="feed"){const n=fdUnread()+reqPending().length;return n}if(k==="plan"){return upcomingConflicts(14).length}return 0}
 function renderShell(){const tb=$("#tabbar .in");if(!tb)return;const cur=tabOf(view);const L=tabsList();tb.style.setProperty("--n",L.length);
-  tb.innerHTML=L.map(([k,l,ic])=>{const b=tabBadge(k);return `<button data-tab="${k}"${cur===k?' aria-current="page"':""}>${svg(ic,24)}${esc(l)}${b?`<span class="bd">${b>9?"9+":b}</span>`:""}</button>`}).join("");
+  afSetH(tb,L.map(([k,l,ic])=>{const b=tabBadge(k);return `<button data-tab="${k}"${cur===k?' aria-current="page"':""}>${svg(ic,24)}${esc(l)}${b?`<span class="bd">${b>9?"9+":b}</span>`:""}</button>`}).join(""));
   const sn=$("#subnav");if(!sn)return;let items=[];const t=tabOf(view);
   if(!memberMode()){if(t==="plan")items=[["cal","Calendar"],["duty","Duty"],["ready","Readiness"],["events","Events"]];
     else if(t==="feed")items=[["feed","Word of Mouth"],["send","Send"]];
     else if(t==="people")items=[["people","All"]].concat(SECTIONS.map(([k])=>[k.toLowerCase(),k]),[["att","ATT"],["live","Live"],["pt","PT"]])}
-  sn.innerHTML=items.map(([v,l])=>`<button data-go="${v}"${view===v?' aria-current="page"':""}>${esc(l)}</button>`).join("");
+  afSetH(sn,items.map(([v,l])=>`<button data-go="${v}"${view===v?' aria-current="page"':""}>${esc(l)}</button>`).join(""));
   if(PLAN_V.includes(view))lastPlan=view;if(FEED_V.includes(view))lastFeed=view;
   {const tp=document.querySelector(".top");if(tp)document.documentElement.style.setProperty("--hdr",tp.offsetHeight+"px")}}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-tab]");if(t){const k=t.dataset.tab;const map={home:"board",feed:lastFeed,people:"people",plan:lastPlan,tools:"tools",today:"today",me:"me",log:"log",ask:"ask"};
@@ -3285,8 +3301,10 @@ if(S.feeds.length){S.feeds.filter(f=>!f.lk&&f.me&&!f.meH).forEach(fdMeHash);setT
 if(bcActive())setTimeout(bcPoll,1000);
 if(S.board){setTimeout(livePollBoard,800);if(S.pushOn&&!S.board.push)setTimeout(boardPush,1500)}if(S.link)setTimeout(()=>linkPush(),1200);
 if(firstPick)setTimeout(()=>{if(S.mode)return;const sh=$("#sheet");if(sh&&!sh.hidden)return;openModeSheet(true)},350); // skip if a version got set or another sheet opened in the meantime
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",ev=>{if(ev.data&&ev.data.type==="updated"){if(/(^|[#&])(join|me|feed|ci|sync|coj|cov)=/.test(H0)&&Date.now()-T0<30000){location.replace(location.pathname+H0);return}{const ae=document.activeElement;if(!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))&&!document.querySelector("#sheet.open")){location.reload();return}}const el=$("#toast");el.innerHTML='New version ready. <button id="updNow" style="margin-left:8px;border:0;border-radius:99px;padding:6px 12px;font-weight:800;background:var(--brass);color:#111">Reload</button>';el.hidden=false;clearTimeout(toast.t)}});
-document.addEventListener("click",e=>{if(e.target.id==="updNow")location.reload()});
+/* 4.157.3: a new version auto-reloads only in the first 8 seconds after opening (and not while typing). After that it asks, so the app never yanks you back to Home mid-use. */
+function updPrompt(){const el=$("#toast");if(!el)return;el.innerHTML='New version ready — <button id="updNow" style="margin-left:8px;border:0;border-radius:99px;padding:6px 12px;font-weight:800;background:var(--brass);color:#111">Reload</button>';el.hidden=false;clearTimeout(toast.t)}
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",ev=>{if(ev.data&&ev.data.type==="updated"){if(/(^|[#&])(join|me|feed|ci|sync|coj|cov)=/.test(H0)&&Date.now()-T0<30000){location.replace(location.pathname+H0);return}{const ae=document.activeElement;if(Date.now()-T0<8000&&!(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))&&!document.querySelector("#sheet.open")){afKeepView();location.reload();return}}updPrompt()}});
+document.addEventListener("click",e=>{if(e.target.id==="updNow"){afKeepView();location.reload()}});
 if("serviceWorker" in navigator&&document.querySelector("link[rel=manifest]")&&(location.protocol==="https:"||location.hostname==="localhost")){navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(()=>{const o=document.getElementById("offStat");if(o&&navigator.serviceWorker.controller)o.textContent="Ready: this app opens and works with no signal. Text reports once you have service."}).catch(()=>{})}
 every(20000,()=>{if(view==="recall"&&S.rc.open){const c=document.querySelector(".mbar .ct small");if(c)c.textContent="contacted · "+Math.round((Date.now()-S.rc.start)/60000)+" min"}},"recall-clock");
 window.addEventListener("hashchange",()=>{{const q=new URLSearchParams((location.hash||"").slice(1));if(q.get("join")){joinPrompt(q);return}if(q.get("feed")){fdJoinPrompt(q);return}if(q.get("sync")){syncJoinPrompt(q.get("sync"),q.get("r"),q.get("w"));return}if(q.get("me")){mePrompt(q);return}if(q.get("coj")||q.get("cov")){coJoinPrompt(q,q.get("coj")?"coj":"cov");return}}const h=(location.hash||"").slice(1).toLowerCase();if((["recall","rollup","board","muster","alerts","live","send","feed","today","me","log","cal","ask","people","tools","duty","ready","events","act","co","data","sys","text","trends","armory","pt","w6","att"].includes(h)||SECTIONS.some(x=>x[0].toLowerCase()===h))&&h!==view){view=h;armed=null;render();window.scrollTo(0,0);if(h==="feed")fdPollAll(true)}});
