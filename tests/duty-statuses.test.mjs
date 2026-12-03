@@ -36,3 +36,12 @@ test("section-update codes round trip for the new statuses", async () => {
     assert.equal(a.w.eval(`okSt(SDEC.DUTY)`), "On Hand");
   } finally { await a.close(); }
 });
+
+test("DANCO is shown as ADNCO everywhere; the stored status stays DANCO", async () => {
+  const a = await openApp({ rpc: () => [] });
+  try {
+    assert.equal(a.w.eval(`SHORT["DANCO"]`), "ADNCO");
+    assert.equal(a.w.eval(`statusSelect("x","DANCO")`).includes(">ADNCO<"), true);
+    assert.equal(a.w.eval(`STATUSES.includes("DANCO")&&!STATUSES.includes("ADNCO")`), true);
+  } finally { await a.close(); }
+});

@@ -7,7 +7,7 @@
 let used=0;
 const leader=()=>!(typeof memberMode==="function"&&memberMode())&&S.source!=="sample"&&Array.isArray(S.roster)&&S.roster.length>0;
 const DAYS=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
-const STAT=[[/\bdanco\b/,"DANCO"],[/\bdnco\b/,"DNCO"],[/\bduty driver\b/,"Duty Driver"],[/\bood\b|officer of the day/,"OOD"],[/\b(on leave|leave)\b/,"Leave"],[/\btad\b/,"TAD"],[/\b(at pt|pt)\b/,"At PT"],[/\b(siq|sick)\b/,"SIQ"],[/\b(appointments?|appts?)\b/,"Appointment"],
+const STAT=[[/\b(danco|adnco)\b/,"DANCO"],[/\bdnco\b/,"DNCO"],[/\bduty driver\b/,"Duty Driver"],[/\bood\b|officer of the day/,"OOD"],[/\b(on leave|leave)\b/,"Leave"],[/\btad\b/,"TAD"],[/\b(at pt|pt)\b/,"At PT"],[/\b(siq|sick)\b/,"SIQ"],[/\b(appointments?|appts?)\b/,"Appointment"],
   [/\b(company duties|co duties|duty)\b/,"@duty"],[/\b(operation|deployed|deployment)\b/,"Operation"],[/\bduty rec(overy)?\b/,"Duty Recovery"]];
 const pad=n=>String(n).padStart(2,"0");
 const key=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
