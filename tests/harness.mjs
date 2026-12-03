@@ -5,13 +5,6 @@ import fs from "node:fs";
 import path from "node:path";
 import { webcrypto } from "node:crypto";
 
-// After a test closes its fake window, an app timer or awaited call can still wake up and read document.activeElement
-// from the closed window. A real browser always has a document, so this only ever happens in teardown; ignore exactly that.
-process.on("unhandledRejection", (e) => {
-  if (/Cannot read properties of undefined \(reading 'activeElement'\)/.test(String((e && e.message) || e))) return;
-  throw e;
-});
-
 export const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 const BASE = "https://antoniotyler22.github.io/eoop-muster/";
 
@@ -40,6 +33,8 @@ export async function openApp(opts = {}) {
   vc.on("error", (...a) => errors.push(a.map(String).join(" ")));
   const html = fs.readFileSync(path.join(ROOT, "app.html"), "utf8");
   const calls = [];
+  // once a test closes its window, the stubbed network never answers: a late answer would wake app code that reads document.activeElement from a closed window (teardown-only error that failed CI at random)
+  let closed = false;
   const dom = new JSDOM(html, {
     url: BASE + (opts.hash ? "#" + opts.hash : ""),
     runScripts: "dangerously",
@@ -66,6 +61,7 @@ export async function openApp(opts = {}) {
         close() { this.readyState = 3; this.onclose && this.onclose(); }
       };
       w.fetch = async (url, init = {}) => {
+        if (closed) return new Promise(() => {});
         const u = String(url);
         let body = null; try { body = init.body ? JSON.parse(init.body) : null; } catch { body = init.body; }
         calls.push({ url: u, body, headers: init.headers || {} });
@@ -74,6 +70,7 @@ export async function openApp(opts = {}) {
         if (m && opts.rpc) { try { out = await opts.rpc(m[1], body); } catch (e) { status = 400; out = { message: String(e.message || e) }; } }
         else if (/\/auth\/v1\//.test(u) && opts.auth) { try { const r = await opts.auth(u.split("/auth/v1/")[1], body, init.headers || {}); out = r && r.body !== undefined ? r.body : r; status = (r && r.status) || 200; } catch (e) { status = 400; out = { msg: String(e.message || e) }; } }
         else if (/\/functions\/v1\//.test(u) && opts.fn) { const r = await opts.fn(u.split("/functions/v1/")[1], body); out = r.body ?? r; status = r.status ?? 200; }
+        if (closed) return new Promise(() => {});
         const text = out == null ? "" : JSON.stringify(out);
         return { ok: status < 400, status, text: async () => text, json: async () => (text ? JSON.parse(text) : null), headers: new Map() };
       };
@@ -85,7 +82,7 @@ export async function openApp(opts = {}) {
   await waitFor(() => w.document.readyState === "complete", 10000);
   if (!opts.noWait) await waitFor(() => w.__appReady === true, 15000);
   await sleep(150);
-  return { dom, w, doc: w.document, errors, calls, $: (s) => w.document.querySelector(s), $$: (s) => [...w.document.querySelectorAll(s)], close: async () => { await sleep(120); w.close(); } };
+  return { dom, w, doc: w.document, errors, calls, $: (s) => w.document.querySelector(s), $$: (s) => [...w.document.querySelectorAll(s)], close: async () => { await sleep(120); closed = true; w.close(); } };
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
