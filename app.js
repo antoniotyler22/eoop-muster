@@ -785,14 +785,19 @@ const SCODE={"Appointment":"APPT","Company Duties":"DUTY","OOD":"OOD","Duty Driv
 const SDEC=Object.assign({AOB:"Appointment",AOFF:"Appointment"},Object.fromEntries(Object.entries(SCODE).map(([a,b])=>[b,a])));
 function tok(m){const [last,rest]=m.name.split(",");const first=((rest||"").trim().split(/\s+/)[0]||"").replace(/[^A-Z]/gi,"").slice(0,3);
   return (m.rank+"."+(last||"").trim()+"."+first).toUpperCase().replace(/[;|=]/g,"")}
+const _sut={};
 function sectionUpdateText(code){const ms=sorted(S.roster.filter(m=>m.sec===code));const oh=ms.filter(m=>m.status==="On Hand").length;
-  const L=[unitName().toUpperCase()+" "+code+" SECTION UPDATE "+dtg(),"STRENGTH "+ms.length+" · ON HAND "+oh];
+  const L=[null,"STRENGTH "+ms.length+" · ON HAND "+oh];
   const parts=[];
   for(const [st,cd] of Object.entries(SCODE)){const g=ms.filter(m=>m.status===st);if(!g.length)continue;L.push(SHORT[st].toUpperCase()+": "+g.map(m=>m.rank+" "+m.name.split(",")[0]).join(", "));parts.push(cd+"="+g.map(tok).join(";"))}
   const ld=ms.filter(m=>dutyOf(m)==="Light Duty"),lim=ms.filter(m=>dutyOf(m)==="LIMDU");
   if(ld.length){L.push("LIGHT DUTY: "+ld.map(m=>m.rank+" "+m.name.split(",")[0]).join(", "));parts.push("LD="+ld.map(tok).join(";"))}
   if(lim.length){L.push("LIMDU: "+lim.map(m=>m.rank+" "+m.name.split(",")[0]).join(", "));parts.push("LIM="+lim.map(tok).join(";"))}
-  L.push("");L.push("#EOOP1|"+code+"|"+ms.length+"|"+Date.now().toString(36)+(parts.length?"|"+parts.join("|"):""));
+  // the time line and the update's own time stamp stay the same while nothing in the update changes (up to 15 min), so a screen showing this text is identical between draws and isn't rebuilt (no flicker). Any change in the content gets a fresh stamp.
+  const key=unitName()+"\u0001"+L.slice(1).join("\n")+"\u0001"+parts.join("|");let c=_sut[code];
+  if(!c||c.key!==key||Date.now()-c.at>9e5)c=_sut[code]={key,at:Date.now(),dtg:dtg(),stamp:Date.now().toString(36)};
+  L[0]=unitName().toUpperCase()+" "+code+" SECTION UPDATE "+c.dtg;
+  L.push("");L.push("#EOOP1|"+code+"|"+ms.length+"|"+c.stamp+(parts.length?"|"+parts.join("|"):""));
   return L.join("\n")}
 function applySectionUpdates(text){const lines=String(text).split(/\r?\n/).map(x=>x.trim()).filter(x=>x.startsWith("#EOOP1|"));
   if(!lines.length) throw new Error("No section update code found. Paste the whole text, including the line that starts with #EOOP1.");
