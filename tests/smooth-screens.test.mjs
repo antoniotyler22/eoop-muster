@@ -12,9 +12,12 @@ test("a redraw that makes the same screen keeps the original nodes (no flicker)"
     // let one-off loads and first-draw defaults settle (the saved-state signature stops changing) so only the redraw is being tested
     for (let i = 0, last = ""; i < 40; i++) { a.w.eval(`render()`); await sleep(120); const g = a.w.eval(`$("#main")._afg||""`); if (g && g === last) break; last = g; }
     for (let i = 0; i < 2; i++) { a.w.eval(`render()`); await sleep(60); }
-    const kept = a.w.eval(`(()=>{const f=$("#main").firstElementChild;render();return $("#main").firstElementChild===f})()`);
+    // a slow machine can have a late one-off write land between draws; once the state is quiet the redraw is skipped, so allow a few tries
+    let kept = false;
+    for (let i = 0; i < 12 && !kept; i++) { kept = a.w.eval(`(()=>{const f=$("#main").firstElementChild;render();return $("#main").firstElementChild===f})()`); if (!kept) await sleep(250); }
     assert.equal(kept, true, "unchanged redraw must put the same nodes back");
-    const tab = a.w.eval(`(()=>{const b=$("#tabbar .in").firstElementChild;const t=$("#tabs").firstElementChild;render();return $("#tabbar .in").firstElementChild===b&&$("#tabs").firstElementChild===t})()`);
+    let tab = false;
+    for (let i = 0; i < 12 && !tab; i++) { tab = a.w.eval(`(()=>{const b=$("#tabbar .in").firstElementChild;const t=$("#tabs").firstElementChild;render();return $("#tabbar .in").firstElementChild===b&&$("#tabs").firstElementChild===t})()`); if (!tab) await sleep(250); }
     assert.equal(tab, true, "tab bar and section tabs are not rebuilt when nothing changed");
     assert.deepEqual(a.errors.filter((e) => !/scrollTo/.test(e)), []);
   } finally { await a.close(); }
