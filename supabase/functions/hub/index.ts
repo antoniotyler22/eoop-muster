@@ -66,7 +66,7 @@ function makeCore() {
   const window = Object.assign(Object.create(globalThis), { scrollY: 0, scrollTo() {}, VAULT: undefined });
 const MIL_DUTY=["OOD","Duty Driver","DNCO","DANCO"];
 const STATUSES=["On Hand","Appointment",...MIL_DUTY,"Duty Recovery","At PT","SIQ","Operation","TAD","Leave","Other"];
-const SHORT={"OOD":"OOD","Duty Driver":"Duty Driver","DNCO":"DNCO","DANCO":"DANCO","On Hand":"On Hand","Appointment":"Appt","Company Duties":"Co Duties","Duty Recovery":"Duty Rec","At PT":"At PT","SIQ":"SIQ","Operation":"Operation","TAD":"TAD","Leave":"Leave","Other":"Other"};
+const SHORT={"OOD":"OOD","Duty Driver":"Duty Driver","DNCO":"DNCO","DANCO":"ADNCO","On Hand":"On Hand","Appointment":"Appt","Company Duties":"Co Duties","Duty Recovery":"Duty Rec","At PT":"At PT","SIQ":"SIQ","Operation":"Operation","TAD":"TAD","Leave":"Leave","Other":"Other"};
 const okSt=s=>STATUSES.includes(s)?s:s==="Company Duties"?"On Hand":MIL_DUTY.includes(s)?"Company Duties":s;
 const SECTIONS=[["HQ","Headquarters"],["HE","Heavy Equipment"],["CE","Combat Engineer"],["ORD","Ordnance"],["UT","Utilities"]];
 const DEF_SECS=[["HQ","Headquarters"],["HE","Heavy Equipment"],["CE","Combat Engineer"],["ORD","Ordnance"],["UT","Utilities"]];

@@ -2,7 +2,7 @@
 /* Military version: Company Duties is replaced by four duty statuses. Other versions (Police, Jobs, Custom...) keep "Company Duties" under their own label. syncStatuses() swaps the list in place when the version changes. */
 const MIL_DUTY=["OOD","Duty Driver","DNCO","DANCO"];
 const STATUSES=["On Hand","Appointment",...MIL_DUTY,"Duty Recovery","At PT","SIQ","Operation","TAD","Leave","Other"];
-const SHORT={"OOD":"OOD","Duty Driver":"Duty Driver","DNCO":"DNCO","DANCO":"DANCO","On Hand":"On Hand","Appointment":"Appt","Company Duties":"Co Duties","Duty Recovery":"Duty Rec","At PT":"At PT","SIQ":"SIQ","Operation":"Operation","TAD":"TAD","Leave":"Leave","Other":"Other"};
+const SHORT={"OOD":"OOD","Duty Driver":"Duty Driver","DNCO":"DNCO","DANCO":"ADNCO","On Hand":"On Hand","Appointment":"Appt","Company Duties":"Co Duties","Duty Recovery":"Duty Rec","At PT":"At PT","SIQ":"SIQ","Operation":"Operation","TAD":"TAD","Leave":"Leave","Other":"Other"};
 const SVAR={"On Hand":"--s-onhand","Appointment":"--s-aob","Company Duties":"--s-duty","OOD":"--s-duty","Duty Driver":"--s-duty","DNCO":"--s-duty","DANCO":"--s-duty","Duty Recovery":"--s-aoff","At PT":"--s-pt","SIQ":"--s-siq","Operation":"--s-op","TAD":"--s-tad","Leave":"--s-leave","Other":"--s-other"};
 const PRESENT=["On Hand","Appointment","Company Duties",...MIL_DUTY,"Duty Recovery","At PT"]; /* Company Duties stays here only so old counts from other phones still add up */
 const dutySts=()=>STATUSES.includes("OOD")?MIL_DUTY.slice():["Company Duties"];
@@ -2774,7 +2774,7 @@ let sheetCtx=null;
 function openSheet(kind,id){const m=S.roster.find(x=>x.id===id);if(!m)return;sheetCtx={kind,id};
   $("#sheetT").innerHTML=`${kind==="s"?"Status":"Duty status"}<small>${esc(m.rank+" "+m.name)}</small>`;
   const opts=kind==="s"?STATUSES:DUTIES;const cur=kind==="s"?m.status:dutyOf(m);
-  $("#sheetOpts").innerHTML=opts.map(o=>`<button data-sopt="${esc(o)}" aria-pressed="${o===cur}">${kind==="s"?`<span class="dot" style="background:var(${SVAR[o]})"></span>`:""}${esc(o)}</button>`).join("");
+  $("#sheetOpts").innerHTML=opts.map(o=>`<button data-sopt="${esc(o)}" aria-pressed="${o===cur}">${kind==="s"?`<span class="dot" style="background:var(${SVAR[o]})"></span>`:""}${esc(o==="DANCO"?"ADNCO":o)}</button>`).join("");
   const sh=$("#sheet");sheetFocus();sh.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add("open")));buzz()}
 let sheetRet=null;
 function sheetFocus(){sheetRet=document.activeElement;setTimeout(()=>{const f=document.querySelector('#sheetOpts [aria-pressed="true"]')||document.querySelector("#sheetOpts button");if(f)f.focus({preventScroll:true})},60)}
