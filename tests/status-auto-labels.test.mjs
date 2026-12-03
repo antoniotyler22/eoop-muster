@@ -52,11 +52,11 @@ test("a stale status shows red with since-when, why, and who set the last one", 
   } finally { await a.close(); }
 });
 
-test("an away status whose dates ended stays as it is and shows red 'Dates ended'", async () => {
+test("an away status whose dates ended stays as it is and shows red Off Hand", async () => {
   const srv = server(), a = await phone(srv, { id: "ldr", n: "SSgt Smith" });
   try {
     await a.w.eval(`view="UT";render()`); await sleep(60);
-    assert.match(await a.w.eval(`ckStaleInfo(S.roster.find(x=>x.id==="lee"))`), /^Dates ended .* · update this status/);
+    assert.match(await a.w.eval(`ckStaleInfo(S.roster.find(x=>x.id==="lee"))`), /^Off Hand · Leave dates ended .* · update this status/);
     assert.ok(a.$(".m.st24 .by-red"));
   } finally { await a.close(); }
 });
@@ -75,5 +75,16 @@ test("a leader's update names the leader and the time it was sent, not the phone
     assert.equal(o.status, "TAD");
     assert.equal(o.by.w, "other"); assert.match(o.by.n, /Smith/i); assert.doesNotMatch(o.by.n, /Jones/);
     assert.ok(Math.abs(o.by.t - sent) < 2000, "stamped with when the leader sent it");
+  } finally { await a.close(); }
+});
+
+test("4.157.6: dates ended shows Off Hand, never On Hand, and the status itself is untouched", async () => {
+  const srv = server(), a = await phone(srv, { id: "ldr", n: "SSgt Smith" });
+  try {
+    const o = JSON.parse(await a.w.eval(`(()=>{const m=S.roster.find(x=>x.id==="lee");return JSON.stringify({stale:ckStale(m),info:ckStaleInfo(m),st:m.status,list:ckStaleList().some(x=>x.id==="lee")})})()`));
+    assert.equal(o.stale, true, "a person whose leave ended shows Off Hand");
+    assert.match(o.info, /^Off Hand · Leave dates ended/);
+    assert.equal(o.st, "Leave", "the stored status is not changed");
+    assert.equal(o.list, true);
   } finally { await a.close(); }
 });

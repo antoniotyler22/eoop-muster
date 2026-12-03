@@ -24,7 +24,10 @@ function touched(m){let t=+m.ckAt||0;if(+m.ut>t)t=+m.ut;if(m.upd&&+m.upd.t>t)t=+
    It is a way to test that everyone is checking in and the check-in button works. Nothing is erased. */
 const reset=()=>+S.offAt||0;
 function pending(){const p=new Set();const R=reset();for(const x of S.cks||[])if(x&&x.mid&&Date.now()-(+x.t||0)<DAY&&(+x.t||0)>R)p.add(x.mid);return p}
-function isStale(m,pend){if(!on()||!real()||!m||m.sec==="ATT"||away(m))return false;const p=pend||pending();if(p.has(m.id)||(m.uid&&p.has(m.uid)))return false;const t=touched(m);const R=reset();if(R&&m.status==="On Hand"&&t<=R)return true;return !!t&&Date.now()-t>=DAY}
+function isStale(m,pend){if(!on()||!real()||!m||m.sec==="ATT"||away(m))return false;const p=pend||pending();if(p.has(m.id)||(m.uid&&p.has(m.uid)))return false;/* 4.157.6: an away status (Leave, TAD, Operation...) whose thru date has passed shows Off Hand right away, red, until someone updates it.
+     The status itself is NOT changed (never back to On Hand by itself), so nothing syncs a flip to anyone's phone. */
+  if(datesEnded(m))return true;
+  const t=touched(m);const R=reset();if(R&&m.status==="On Hand"&&t<=R)return true;return !!t&&Date.now()-t>=DAY}
 const canReset=()=>real()&&!(typeof role==="function"&&role()==="view");
 let offArm=false;
 const onHandN=()=>(S.roster||[]).filter(m=>m&&m.status==="On Hand"&&m.sec!=="ATT").length;
@@ -35,7 +38,8 @@ window.ckStale=m=>isStale(m);
    and "Dates ended" (an away status whose thru date passed but wasn't sent back On Hand: an undone auto-return). Both need a new status. */
 const hh=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,"0")+String(d.getMinutes()).padStart(2,"0")};
 function datesEnded(m){if(!real()||!m||m.sec==="ATT"||!AWAY.includes(m.status))return false;const e=isoOf(m.end)||"";return /^\d{4}-\d{2}-\d{2}$/.test(e)&&e<dkey()}
-window.ckStaleInfo=m=>{try{if(isStale(m)){const t=touched(m),R=reset();
+window.ckStaleInfo=m=>{try{if(isStale(m)&&datesEnded(m)){const d=parseD(m.end);return "Off Hand · "+(SHORT[m.status]||m.status)+" dates ended"+(d?" "+short(d):"")+" · update this status"}
+  if(isStale(m)){const t=touched(m),R=reset();
     if(R&&m.status==="On Hand"&&t<=R)return "Off Hand since "+hh(R)+" · set by Set everyone Off Hand · needs a check-in";
     return "Off Hand since "+hh(t+DAY)+" · no check-in or update in 15 hrs · update status"}
   if(datesEnded(m)){const d=parseD(m.end);return "Dates ended"+(d?" "+short(d):"")+" · update this status"}}catch(e){}return ""};
