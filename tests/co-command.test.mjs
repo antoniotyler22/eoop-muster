@@ -77,7 +77,7 @@ test("XO marks a question; 1stSgt sees it and resolves it; an ask reaches the pl
     plt.w.eval(`view="co";render()`); await sleep(10);
     plt.w.eval(`document.querySelector("[data-coans]").value="Done, rosters in the share drive"`);
     click(plt, "[data-cosend]"); await sleep(60);
-    await sg.w.eval(`coPoll()`); await sleep(20); sg.w.eval(`renderCo()`);
+    for (let i = 0; i < 20 && !/1\/1 answered/.test(sg.$("#cmdAsks").textContent); i++) { await sg.w.eval(`coPoll()`); await sleep(50); sg.w.eval(`renderCo()`); }
     assert.match(sg.$("#cmdAsks").textContent, /1\/1 answered/);
     assert.match(sg.$("#cmdAsks").textContent, /Done, rosters in the share drive/);
     assert.match(sg.$("#cmdAsks").textContent, /SNCOs/, "ask was for SNCOs only");
