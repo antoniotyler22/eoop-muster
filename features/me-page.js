@@ -58,7 +58,7 @@ function rebuild(){if(view!=="me"&&view!=="mepv")return;const M=S.me,D=M&&M.d;if
   if(view==="me")add(musterHTML());
   add(B.ck);add(B.hero);add(B.upd);
   if(view==="me")add(wordHTML());
-  add(todayHTML(D));add(B.pod);add(B.needs);add(comingHTML(D));add(B.cd);add(B.duty);add(B.due);add(B.reqs);add(B.cal);
+  add(todayHTML(D));add(typeof window.tkMeHTML==="function"?window.tkMeHTML(D):"");add(B.pod);add(B.needs);add(comingHTML(D));add(B.cd);add(B.duty);add(B.due);add(B.reqs);add(B.cal);
   add(bottomHTML());add(B.links);add(B.start);add(B.rest);for(const k of Object.keys(B))if(/^x\d/.test(k))add(B[k]);
   main.replaceChildren();for(const x of frag){if(typeof x==="string")main.insertAdjacentHTML("beforeend",x);else main.appendChild(x)}
   const ck=main.querySelector("#ckCard");if(ck)ck.classList.add("me-ck");
