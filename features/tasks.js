@@ -30,7 +30,7 @@ function visible(){const m=me();let L=TK().slice();
   const key=t=>t.dn?-t.dn:(t.due||"9999")+(t.tm||"9999");
   return L.sort((a,b)=>flt==="done"?(b.dn-a.dn):key(a).localeCompare(key(b))).slice(0,80)}
 function row(t){const late=isLate(t),can=canTick(t);
-  return `<div class="card" data-tkrow="${esc(t.id)}" style="display:flex;gap:10px;align-items:center;margin:0 0 8px;padding:10px 12px">
+  return `<div class="card" data-tkrow="${esc(t.id)}" style="display:flex;flex-direction:row;gap:10px;align-items:center;margin:0 0 8px;padding:10px 12px">
     <button type="button" data-tktick="${esc(t.id)}" aria-pressed="${!!t.dn}" aria-label="${t.dn?"Mark not done":"Mark done"}: ${esc(t.t)}" style="width:44px;height:44px;flex:none;border-radius:50%;border:2px solid ${t.dn?"var(--s-onhand)":"var(--line,rgba(128,128,128,.5))"};background:${t.dn?"var(--s-onhand)":"transparent"};color:#fff;font-size:20px;cursor:pointer;opacity:${can?1:.5}">${t.dn?"✓":""}</button>
     <div style="flex:1;min-width:0"><div style="font-weight:700;${t.dn?"text-decoration:line-through;opacity:.6":""}">${esc(t.t)}</div><div class="note" style="margin:2px 0 0">${esc(t.n||"Unassigned")}${t.dn?" · done "+esc(new Date(t.dn).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}))+(t.db?" by "+esc(t.db)+(t.via==="self"?" (from their phone)":""):""):""}${t.note?" · "+esc(t.note):""}</div></div>
     ${t.dn?"":`<span class="chip" style="${late?"background:var(--warn);color:#fff;border:0":""}">${late?"LATE · ":""}${esc(dueTxt(t))}</span>`}
@@ -104,7 +104,7 @@ document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest||view!=
 document.addEventListener("change",e=>{if(view!=="tk")return;if(e.target.id==="tkW"){grab()}});
 /* Home: a Tasks card under the Logbook card */
 function card(){const O=TK().filter(t=>!t.dn),l=O.filter(isLate).length;
-  return `<div class="card" id="tkCard" style="margin-top:10px;display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0"><span class="lbl">TASKS <span class="pro-badge">PRO</span></span><div class="note" style="margin:2px 0 0">${O.length} open${l?` · <b style="color:var(--warn)">${l} late</b>`:""} · hand out jobs and track them</div></div><button class="btn" data-go="tk" style="width:auto;flex:none;min-height:44px;padding:0 16px">Open</button></div>`}
+  return `<div class="card" id="tkCard" style="margin-top:10px;display:flex;flex-direction:row;gap:10px;align-items:center"><div style="flex:1;min-width:0"><span class="lbl">TASKS <span class="pro-badge">PRO</span></span><div class="note" style="margin:2px 0 0">${O.length} open${l?` · <b style="color:var(--warn)">${l} late</b>`:""} · hand out jobs and track them</div></div><button class="btn" data-go="tk" style="width:auto;flex:none;min-height:44px;padding:0 16px">Open</button></div>`}
 function lift(){try{const main=$("#main"),c=$("#tkCard");if(!main||!c||c.parentElement!==main)return;const lb=$("#lbCard");if(lb&&lb.parentElement===main&&lb.nextElementSibling!==c)main.insertBefore(c,lb.nextElementSibling)}catch(e){}}
 {const _rb=renderBoard;renderBoard=function(){const r=_rb.apply(this,arguments);try{if(!real()||mem()||$("#tkCard"))return r;const main=$("#main");if(!main)return r;
   const lb=$("#lbCard");if(lb&&lb.parentElement===main)lb.insertAdjacentHTML("afterend",card());else{const h=main.querySelector(".greet,.hero");if(h&&h.parentElement===main)h.insertAdjacentHTML("afterend",card());else main.insertAdjacentHTML("afterbegin",card())}
