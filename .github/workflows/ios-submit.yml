@@ -7,6 +7,9 @@ on:
       whats_new:
         description: "What's New text (leave empty for the default)"
         required: false
+      replace:
+        description: "Pull the build currently in App Review first (1 = yes)"
+        required: false
 jobs:
   submit:
     runs-on: ubuntu-latest
@@ -22,6 +25,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           WHATS_NEW: ${{ github.event.inputs.whats_new }}
+          REPLACE: ${{ github.event.inputs.replace }}
         run: |
           read VERSION BUILD < <(node tools/ios-version.mjs --print)
           echo "Submitting $VERSION (build $BUILD)"
