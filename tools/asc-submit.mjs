@@ -25,6 +25,12 @@ if (!build) throw new Error("Build " + BUILD + " did not finish processing in 60
 if (build.attributes.usesNonExemptEncryption === null || build.attributes.usesNonExemptEncryption === undefined) {
   try { await api("PATCH", "/v1/builds/" + build.id, { data: { type: "builds", id: build.id, attributes: { usesNonExemptEncryption: false } } }) } catch (e) { console.log("encryption flag:", e.message) } }
 // 2. find or make the App Store version
+// 1b. REPLACE=1: pull an earlier build out of App Review first, so this one takes its place
+if (process.env.REPLACE === "1") {
+  const pend = (await api("GET", `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW&limit=10`)).data;
+  for (const p of pend) { await api("PATCH", "/v1/reviewSubmissions/" + p.id, { data: { type: "reviewSubmissions", id: p.id, attributes: { canceled: true } } }); console.log("Cancelled review submission", p.id, p.attributes.state) }
+  if (pend.length) for (let i = 0; i < 20; i++) { const left = (await api("GET", `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW,CANCELING&limit=10`)).data; if (!left.length) break; await sleep(15000) }
+}
 const vs = (await api("GET", `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=20`)).data;
 let ver = vs.find(v => v.attributes.versionString === VERSION);
 const editable = ["PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"];
