@@ -68,3 +68,43 @@ test("Free teams see the Pro wall, not the form; Home has a Tasks card; each per
     assert.deepEqual(a.errors, []);
   } finally { await a.close(); }
 });
+
+test("4.159.0: a member ticks their own task from My page; the leader gets it, sees who and how; Everyone view groups by person", async () => {
+  const sent = [];
+  const a = await openApp({ rpc: (fn, args) => { sent.push(fn); return fn === "page_req" ? 1 : []; } });
+  try {
+    // member phone: a My page with one task
+    a.w.eval(`S.source="sample";S.welcomed=1;S.onb=true;S.me={pk:"pkLee",d:{mid:"lee",rank:"SSGT",name:"LEE, JAMIE",sec:"UT",unit:"Alpha",tk:[{id:"k1",t:"Return van keys",d:dkey(),tm:"",dn:0,note:""}]}};save()`);
+    let html = a.w.eval(`tkMeHTML(S.me.d)`);
+    assert.match(html, /data-metk="k1"/); assert.doesNotMatch(html, /disabled/);
+    a.w.eval(`document.body.insertAdjacentHTML("beforeend",'<div id="tt"></div>');document.getElementById("tt").innerHTML=tkMeHTML(S.me.d)`);
+    a.w.eval(`document.querySelector('#tt [data-metk]').click()`); await sleep(150);
+    assert.ok(sent.includes("page_req"), "sent to the leader over the page channel");
+    assert.match(a.w.eval(`tkMeHTML(S.me.d)`), /Sent to your leader/, "member sees it done right away");
+    // leader phone: receives the tick
+    a.w.eval(`${setup}`);
+    a.w.eval(`S.tk=[{id:"k1",t:"Return van keys",mid:"lee",n:"SGT LEE",sec:"UT",due:dkey(),tm:"",note:"",by:"x",ct:1,dn:0},{id:"k2",t:"Count radios",mid:"r1",n:"CPL RIVERA",sec:"UT",due:"",tm:"",note:"",by:"x",ct:1,dn:0}]`);
+    a.w.eval(`tkIn({k:"tk",tid:"k1",mid:"lee",me:"SSGT LEE",dn:1,at:Date.now()},"lee")`);
+    assert.ok(a.w.eval(`S.tk[0].dn`) > 0); assert.equal(a.w.eval(`S.tk[0].via`), "self");
+    a.w.eval(`tkIn({k:"tk",tid:"k2",mid:"r1",me:"X",dn:1,at:Date.now()},"lee")`);
+    assert.equal(a.w.eval(`S.tk[1].dn`), 0, "a page can only tick its own person's task");
+    a.w.eval(`view="tk";render();document.querySelector('[data-tkflt="people"]').click()`); await sleep(60);
+    const t = a.$("#tkList").textContent;
+    assert.match(t, /SGT LEE/); assert.match(t, /CPL RIVERA/); assert.match(t, /their phone/);
+    assert.deepEqual(a.errors, []);
+  } finally { await a.close(); }
+});
+
+test("4.159.0: assigning sends an Inbox alert to each person who has a My page", async () => {
+  const a = await openApp({ rpc: () => [] });
+  try {
+    a.w.eval(`${setup};S.roster[0].pk="pkLee";window.__sent=[];window.dmApi={open:async m=>({id:"t"+m.id,k:"k",ek:"e"}),send:async(d,txt,i,by,n,au,du,ti)=>{window.__sent.push({d:d.id,txt,by,ti});return {id:1}},push:()=>true};view="tk";render()`); await sleep(60);
+    a.w.eval(`document.querySelector("#tkAdd").click()`); await sleep(30);
+    set(a, "tkT", "Count radios"); set(a, "tkW", "sec:UT");
+    a.w.eval(`document.querySelector("#tkGo").click()`); await sleep(150);
+    const s = JSON.parse(a.w.eval(`JSON.stringify(window.__sent)`));
+    assert.equal(s.length, 1, "only the person with a My page is alerted");
+    assert.equal(s[0].d, "tlee"); assert.equal(s[0].by, "L"); assert.match(s[0].txt, /^New task: Count radios/);
+    assert.deepEqual(a.errors, []);
+  } finally { await a.close(); }
+});
