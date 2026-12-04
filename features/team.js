@@ -101,7 +101,7 @@ function ckCardHTML(){const f=ckFeed();const last=(S.myCks||[])[0];
   h+=`<div class="row2"><button class="btn" id="ckSend"${!ck.st||ck.busy?" disabled":""}>${ck.busy?"Sending…":"Send check-in"}</button>${ck.auto?"":`<button class="btn alt" id="ckX">Cancel</button>`}</div>
     <p class="note" style="margin:0">Goes to ${esc((f?f.unit:P.d.unit)||"your leader")}, encrypted. Your leader confirms it and your page updates.</p></div>`;
   return h}
-window.ckCardHTML=ckCardHTML;
+window.ckCardHTML=ckCardHTML;window.ckFeed=ckFeed;window.ckPage=ckPage;
 function ckRedraw(){const el=document.getElementById("ckCard");if(el){el.outerHTML=ckCardHTML()}else{const y=window.scrollY;render();window.scrollTo(0,y)}}
 async function ckSend(){ckGrab();const f=ckFeed();const P=f?null:ckPage();if(!f&&!P)return;const v=ck.v;const st=ck.st;
   if(f&&!f.me){toast("Set your name in Word of Mouth first.");return}
@@ -173,10 +173,10 @@ window.ckIn=function(f,o,r){S.cks=S.cks||[];const cid=String(o.cid||"").slice(0,
 /* leader: pull check-ins dropped on My pages (members with no Word of Mouth on their page). One call for every page. */
 const pgK={};let pgBusy=false;
 async function pgPoll(){if(pgBusy||!leaderHere())return;const L=S.roster.filter(m=>m.pk);if(!L.length)return;pgBusy=true;
-  try{const ids=[],wks=[],by={};for(const m of L){const K=pgK[m.pk]||(pgK[m.pk]=await mpKeys(m.pk));ids.push(K.id);wks.push(K.wk);by[K.id]=K}
+  try{const ids=[],wks=[],by={};for(const m of L){const K=pgK[m.pk]||(pgK[m.pk]=await mpKeys(m.pk));K.mid=m.id;ids.push(K.id);wks.push(K.wk);by[K.id]=K}
     const rows=await SB.rpc("page_reqs_get",{p_ids:ids,p_wks:wks,p_after:S.pgAfter||0});let got=0;
     for(const r of [...(rows||[])].sort((a,b)=>a.id-b.id)){S.pgAfter=Math.max(S.pgAfter||0,+r.id);const K=by[r.page_id];if(!K)continue;
-      let o=null;try{o=await openBlob(K,r.ct)}catch(e){}if(!o||o.k!=="ck")continue;ckIn({id:"page:"+r.page_id},o,r);got++}
+      let o=null;try{o=await openBlob(K,r.ct)}catch(e){}if(o&&o.k==="tk"&&typeof tkIn==="function"){tkIn(o,K.mid);got++;continue}if(!o||o.k!=="ck")continue;ckIn({id:"page:"+r.page_id},o,r);got++}
     if(got||rows&&rows.length)rawSave();S.pgErr=""}
   catch(e){const t=String(e&&e.message||e);S.pgErr=/find the function|schema|PGRST202/i.test(t)?"Run setup part 34 so My page check-ins reach you.":"";}
   finally{pgBusy=false}}
