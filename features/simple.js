@@ -117,7 +117,7 @@ function startTeam(){const k=wv.mode;const nm=(($("#sgName")||{}).value||"").tri
   if(!nm){toast("Type your team name.");const i=$("#sgName");if(i)i.focus();return}
   const T=wv.tpl&&TPL[wv.tpl];if(T&&T.v)S.customV=Object.assign({},T.v);
   if(!setMode(k)){S.mode=k;startXL()}
-  if(T&&T.secs){const nw=T.secs.map(x=>x.slice());SECTIONS.splice(0,SECTIONS.length,...nw);S.secs=nw;S.secsBy=S.secsBy||{};S.secsBy[k]=nw.map(x=>x.slice());if(typeof secFix==="function")secFix();secDraft=null;startXL()}
+  if(T&&T.secs){const nw=T.secs.map(x=>x.slice());SECTIONS.splice(0,SECTIONS.length,...nw);S.secs=nw;S.secsBy=S.secsBy||{};S.secsBy[k]=nw.map(x=>x.slice());/* the person chose this template: its groups replace the old ones */for(const m of S.roster)if(m.sec!=="ATT"&&!nw.some(x=>x[0]===m.sec))m.sec=nw[0][0];if(typeof secFix==="function")secFix();secDraft=null;startXL()}
   S.tpl=wv.tpl||"";S.unit=(typeof cleanName==="function"?cleanName(nm):nm).toUpperCase().slice(0,40);
   S.welcomed=1;S.leaderMode=true;if(S.source==="sample"){S.roster=[];S.source="mol";S.loadedAt=""}save();
   const w=$("#v11Welcome");if(w)w.hidden=true;document.body.classList.remove("v11w-open");try{closeSheet()}catch(e){}
