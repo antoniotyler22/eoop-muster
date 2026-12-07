@@ -70,6 +70,7 @@ const SHORT={"OOD":"OOD","Duty Driver":"Duty Driver","DNCO":"DNCO","DANCO":"DANC
 const okSt=s=>STATUSES.includes(s)?s:s==="Company Duties"?"On Hand":MIL_DUTY.includes(s)?"Company Duties":s;
 const SECTIONS=[["HQ","Headquarters"],["HE","Heavy Equipment"],["CE","Combat Engineer"],["ORD","Ordnance"],["UT","Utilities"]];
 const DEF_SECS=[["HQ","Headquarters"],["HE","Heavy Equipment"],["CE","Combat Engineer"],["ORD","Ordnance"],["UT","Utilities"]];
+const MIL_SECS=DEF_SECS.map(s=>s.slice());
 const MODES={
  military:{name:"Military",desc:"Marines, sections, muster, armory",title:"Accounted For"},
  police:{name:"Police",desc:"Officers, shifts, roll call, armory",title:"Shift Numbers",
@@ -117,7 +118,13 @@ const MODES={
    fap:"loaned in, visitors, guests",mol:"roster file",strength:"headcount",w6:"IR",edd:"end date"}}
 };
 const MODE=()=>MODES[S&&MODES[S.mode]?S.mode:"military"];
-function secFix(){for(const m of S.roster){if(m.sec!=="ATT"&&!SECTIONS.some(s=>s[0]===m.sec))m.sec=SECTIONS[0][0]}}
+function secFix(){/* 4.159.2: nobody is moved to the first tab because their section isn't in the list. A section code that is missing
+     is added back as a tab (up to 12) so the person stays where they were; only a code that can't be a tab falls back to the first one. */
+  let added=false;for(const m of S.roster){if(m.sec==="ATT"||SECTIONS.some(s=>s[0]===m.sec))continue;
+    const c=String(m.sec||"").toUpperCase();
+    if(/^[A-Z0-9]{1,6}$/.test(c)&&c!=="ATT"&&SECTIONS.length<12){const nm={};MIL_SECS.forEach(x=>nm[x[0]]=x[1]);SECTIONS.push([c,nm[c]||c]);m.sec=c;added=true}
+    else m.sec=SECTIONS[0][0]}
+  if(added)S.secs=SECTIONS.map(x=>x.slice())}
 const DUTIES=["Full Duty","Light Duty","LIMDU"];
 const RANKS=["CWO5","CWO4","CWO3","CWO2","WO","MAJ","CAPT","1STLT","2NDLT","SGTMAJ","MGYSGT","1STSGT","MSGT","GYSGT","SSGT","SGT","CPL","LCPL","PFC","PVT"];
 const dutyOf=m=>DUTIES.includes(m.duty)?m.duty:"Full Duty";

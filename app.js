@@ -186,7 +186,7 @@ function setLevel(k){if(k===(S.level||"plt"))return;const subs=MIL_SECS.map(x=>x
     if(S.source==="sample"){S.roster=sampleRoster();let i=0;for(const m of S.roster)if(m.sec!=="ATT")m.sub=subs[i++%subs.length]}
     else for(const m of S.roster){if(m.sec==="ATT")continue;m.sub=m.sub||m.sec;m.sec=nw[0][0]}}
   else{S.secsCo=SECTIONS.map(x=>x.slice());const nw=(Array.isArray(S.secsPlt)&&S.secsPlt.length?S.secsPlt:DEF_SECS).map(x=>x.slice());SECTIONS.splice(0,SECTIONS.length,...nw);S.secs=JSON.stringify(nw)===JSON.stringify(DEF_SECS)?null:nw;S.level="plt";
-    if(S.source==="sample")S.roster=sampleRoster();else for(const m of S.roster){if(m.sec==="ATT")continue;m.sec=nw.some(x=>x[0]===m.sub)?m.sub:nw[0][0];delete m.sub}}
+    if(S.source==="sample")S.roster=sampleRoster();else for(const m of S.roster){if(m.sec==="ATT")continue;m.sec=nw.some(x=>x[0]===m.sub)?m.sub:(nw.some(x=>x[0]===m.sec)?m.sec:nw[0][0]);delete m.sub}}
   secFix();secDraft=null;S.snap=null;save()}
 function mapCo(u){const U=(u||"").toUpperCase();const n=(U.match(/(\d)\s*(?:ST|ND|RD|TH)?\s*(?:PLT|PLATOON)/)||U.match(/(?:PLT|PLATOON)\s*(\d)/)||[])[1];let sec=null;
   if(n)sec=(SECTIONS.find(s=>s[0]===n+"PLT"||(s[0].startsWith(n)&&/PLT/.test(s[0]))||new RegExp("^"+n+"(ST|ND|RD|TH)?\\s*P").test(s[1].toUpperCase()))||[])[0]||null;
@@ -220,7 +220,13 @@ document.addEventListener("click",e=>{if(e.target.id!=="rmCo")return;if(!isOwner
 document.addEventListener("click",e=>{const b=e.target.closest("[data-restore]");if(!b)return;if(!isOwner())return denyMsg();const k=b.dataset.restore;if(armed!=="rs"+k){armed="rs"+k;tabRedraw();return}armed=null;restoreFrom(k)});
 function levelHTML(){const cw=(S.wsCur||"plt")==="co";return restoreHTML()+`<h2>Views</h2><div class="panel"><p class="note">This phone keeps a <b>platoon view</b> and a <b>company view</b> separately. Switch with <b>PLT / CO</b> at the top. Each has its own roster, links, Word of Mouth and backup.</p><div class="evts"><button data-wsgo="plt" aria-pressed="${!cw}">Platoon view</button><button data-wsgo="co" aria-pressed="${cw}">Company view</button></div></div>`;const co=S.level==="co";return `<h2>Unit level</h2><div class="panel"><p class="note">${co?"<b>Company:</b> tabs are platoons. Each platoon OIC gets a link, loads their platoon from your board with their own sections, and sends their numbers up to you.":"<b>Platoon:</b> tabs are sections and section leaders send you their numbers. Switch to Company to run the whole company with platoons as tabs."}</p>
   <div class="evts"><button data-lvl="plt" aria-pressed="${!co}">Platoon</button><button data-lvl="co" aria-pressed="${co}">Company</button></div><button class="btn alt" data-go="co" style="width:100%;margin-top:8px">📂 Load a company roster (Excel or CSV)</button>${co?`<p class="note">Rename or add platoons in Tabs below. Load the company MOL: Marines go to their platoon, and their section inside it comes along for the platoon OIC.</p>`:""}</div>`}
-function secFix(){for(const m of S.roster){if(m.sec!=="ATT"&&!SECTIONS.some(s=>s[0]===m.sec))m.sec=SECTIONS[0][0]}}
+function secFix(){/* 4.159.2: nobody is moved to the first tab because their section isn't in the list. A section code that is missing
+     is added back as a tab (up to 12) so the person stays where they were; only a code that can't be a tab falls back to the first one. */
+  let added=false;for(const m of S.roster){if(m.sec==="ATT"||SECTIONS.some(s=>s[0]===m.sec))continue;
+    const c=String(m.sec||"").toUpperCase();
+    if(/^[A-Z0-9]{1,6}$/.test(c)&&c!=="ATT"&&SECTIONS.length<12){const nm={};MIL_SECS.forEach(x=>nm[x[0]]=x[1]);SECTIONS.push([c,nm[c]||c]);m.sec=c;added=true}
+    else m.sec=SECTIONS[0][0]}
+  if(added)S.secs=SECTIONS.map(x=>x.slice())}
 function tabsHTML(){if(!secDraft)secDraft=SECTIONS.map(([k,n])=>({o:k,k,n}));const D=secDraft;
   const cnt=k=>S.roster.filter(m=>m.sec===k).length;const gone=SECTIONS.filter(([k])=>!D.some(d=>d.o===k)&&cnt(k));
   return `<h2>Tabs</h2><div class="panel" id="tabEd"><p class="note">Rename, add, remove or reorder your tabs (up to 10). Short name shows on the tab bar and in text reports; full name shows on the tab's page. ATT always stays.</p>
@@ -1333,8 +1339,8 @@ async function rosterPull(force){const L=S.link;if(!L||!L.rk2||rpullBusy)return;
         if(!first&&pv&&pv!==now&&!dirty&&(x.status=fixStatus(x.status),STATUSES.includes(x.status))&&(m.status!==x.status||dutyOf(m)!==(x.duty||"Full Duty"))){m.status=x.status;if(x.duty)m.duty=x.duty;chg.push(m.rank+" "+lastOf(m))}
         L.prev[x.id]=now}
       if(chg.length)actAdd("↓",(L.unit||"Company")+" changed: "+chg.slice(0,6).join(", "),"board");next=S.roster}
-    else next=o.ms.slice(0,600).map(x=>{const m={};for(const k of RPF)if(k!=="due"&&x[k]!=null)m[k]=String(x[k]).slice(0,120);if(x.due)m.due=sanDue(x.due);const ouid=m.id;m.uid=ouid;m.sec=whole?(/^[A-Z0-9]{1,6}$/.test(m.sub||"")?m.sub:"HQ"):L.mysec;if(whole)delete m.sub;if(!STATUSES.includes(m.status))m.status="On Hand";
-      const old=byId[ouid]||(whole&&byN[fullK(m)]&&byN[fullK(m)]!=="dup"?byN[fullK(m)]:null);if(old){m.id=old.id;if(whole&&!takeSt&&old.sec)m.sec=old.sec;for(const k of Object.keys(old))if(!(k in m)&&!RPF.includes(k))m[k]=old[k];if(!takeSt){m.status=old.status;m.duty=dutyOf(old);for(const k of ["start","end","loc","detail","due"]){if(old[k])m[k]=old[k];else delete m[k]}}}return m});
+    else next=o.ms.slice(0,600).map(x=>{const m={};for(const k of RPF)if(k!=="due"&&x[k]!=null)m[k]=String(x[k]).slice(0,120);if(x.due)m.due=sanDue(x.due);const ouid=m.id;m.uid=ouid;const subOk=/^[A-Z0-9]{1,6}$/.test(m.sub||"");m.sec=whole?(/^[A-Z0-9]{1,6}$/.test(m.sub||"")?m.sub:"HQ"):L.mysec;if(whole)delete m.sub;if(!STATUSES.includes(m.status))m.status="On Hand";
+      const old=byId[ouid]||(whole&&byN[fullK(m)]&&byN[fullK(m)]!=="dup"?byN[fullK(m)]:null);if(old){m.id=old.id;if(whole&&(!takeSt||!subOk)&&old.sec)m.sec=old.sec;for(const k of Object.keys(old))if(!(k in m)&&!RPF.includes(k))m[k]=old[k];if(!takeSt){m.status=old.status;m.duty=dutyOf(old);for(const k of ["start","end","loc","detail","due"]){if(old[k])m[k]=old[k];else delete m[k]}}}return m});
     if(!own&&L.del)next=next.filter(m=>!(m.uid&&L.del[String(m.uid)]));  // people this leader deleted stay deleted
     if(!own&&(S.source==="sample"||(whole&&S.source!=="link"))){S.roster=[];S.source="link";S.loadedAt=dtg(new Date())}
     if(whole&&!own){const codes=[...new Set(next.map(m=>m.sec).filter(c=>c!=="ATT"))];const nm={};MIL_SECS.concat(SECTIONS).forEach(x=>{nm[x[0]]=nm[x[0]]||x[1]});
@@ -1955,8 +1961,8 @@ function setBase(o){const Y=S.sync;Y.baseSig={};for(const k of Object.keys(o))if
 function mergeRemote(R){const Y=S.sync;const bs=Y.baseSig||{},bm=Y.baseMem||{};
   S.roster=Array.isArray(S.roster)?S.roster:[];for(const m of S.roster)if(m&&!m.id)m.id="a"+Date.now().toString(36)+rndId(3); /* a person with no id would collapse into one in the merge below */
   if(Array.isArray(R.roster))R.roster=R.roster.filter(m=>m&&m.id);
-  const keys=new Set(Object.keys(S).concat(Object.keys(R)));
-  for(const k of keys){if(SYNC_SKIP.includes(k)||k==="roster")continue;const localChanged=(k in bs)?sig(S[k])!==bs[k]:(k in S);if(!localChanged){if(k in R)S[k]=R[k];else delete S[k]}}
+  const keys=new Set(Object.keys(S).concat(Object.keys(R)));const firstSync=!Object.keys(bs).length; /* 4.159.2: a phone with no sync base yet takes the board's tabs/level so the incoming roster still fits */
+  for(const k of keys){if(SYNC_SKIP.includes(k)||k==="roster")continue;if(firstSync&&["secs","level","secsPlt","secsCo","secsBy"].includes(k)&&(k in R)){S[k]=R[k];continue}const localChanged=(k in bs)?sig(S[k])!==bs[k]:(k in S);if(!localChanged){if(k in R)S[k]=R[k];else delete S[k]}}
   const L={},RR={};S.roster.forEach(m=>L[m.id]=m);(R.roster||[]).forEach(m=>RR[m.id]=m);const out=[];const seen=new Set();
   const pick=id=>{if(seen.has(id))return;seen.add(id);const l=L[id],r=RR[id],b=bm[id];
     if(l&&r){let w=sig(l)!==b?l:r,o=w===l?r:l;/* 4.156.1: whole-person merge must never turn a newer status back into an older one */const rf=m=>Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0);
@@ -1978,7 +1984,7 @@ async function syncPush(force){const Y=S.sync;if(!Y||!Y.on||syncBusy||!canEdit()
 async function syncPull(quiet){const Y=S.sync;if(!Y||!Y.on||syncBusy)return false;syncBusy=true;let changed=false;
   try{const K=await codeKeys(Y.code);const v=await SB.rpc("backup_ver",{p_id:K.id,p_key:K.wk});if(v==null){Y.err=["view","sncoic","co"].includes(role())?"Your access to this board ended. Ask the OIC for a new link.":role()==="oic"&&Y.ver>0?"This board was turned over or its cloud copy deleted. If you handed it off, erase this phone in Security.":"Backup not found in the cloud. Tap Back up now.";return false}
     if(+v>(Y.ver||0)){const rows=await SB.rpc("backup_get",{p_id:K.id,p_key:K.wk});const r=rows&&rows[0];if(r){const R=await openBlob(K,r.ct);mergeRemote(R);Y.ver=+r.ver;Y.pulled=Date.now();changed=true;
-      const {secs}=S;if(Array.isArray(secs)&&secs.length)SECTIONS.splice(0,SECTIONS.length,...secs);secFix()}}
+      const {secs}=S;SECTIONS.splice(0,SECTIONS.length,...((Array.isArray(secs)&&secs.length&&secs.every(x=>Array.isArray(x)&&x[0]))?secs:DEF_SECS).map(x=>x.slice()));secFix()}}
     Y.err="";rawSave();
     if(changed){if(!quiet){const y=window.scrollY;const a=document.activeElement&&document.activeElement.tagName;if(a!=="INPUT"&&a!=="TEXTAREA"){render();window.scrollTo(0,y)}toast("Synced from your other phone")}if(sig(syncObj())!==Y.last)syncSchedule()}}
   catch(e){Y.err=String(e.message||e).slice(0,90);rawSave()}finally{syncBusy=false}return changed}
