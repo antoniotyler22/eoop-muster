@@ -1967,6 +1967,9 @@ function mergeRemote(R){const Y=S.sync;const bs=Y.baseSig||{},bm=Y.baseMem||{};
   const pick=id=>{if(seen.has(id))return;seen.add(id);const l=L[id],r=RR[id],b=bm[id];
     if(l&&r){let w=sig(l)!==b?l:r,o=w===l?r:l;/* 4.156.1: whole-person merge must never turn a newer status back into an older one */const rf=m=>Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0);
       if(o.status!==w.status&&rf(o)>rf(w)){w=Object.assign({},w,{status:o.status,ut:o.ut,upd:o.upd,ckAt:o.ckAt});for(const k of ["ut","upd","ckAt"])if(w[k]===undefined)delete w[k]}
+      /* 4.159.3: people never change sections by themselves. The other phone's section only wins if someone moved the person there on purpose
+         (secAt, set by Move); an older build that dumped everyone on the first tab carries no stamp, so it can't pull anyone back to HQ. */
+      if(l.sec!==r.sec){const ws=(+l.secAt||0)>=(+r.secAt||0)?l:r;if(ws.sec!==w.sec){w=Object.assign({},w,{sec:ws.sec});if(ws.secAt)w.secAt=ws.secAt}}
       out.push(w);return}
     if(l&&!r){if(!b||sig(l)!==b)out.push(l);return}
     if(!l&&r){if(!b||sig(r)!==b)out.push(r)}};

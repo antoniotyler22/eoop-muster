@@ -183,14 +183,28 @@ async function pgPoll(){if(pgBusy||!leaderHere())return;const L=S.roster.filter(
 window.pgPoll=pgPoll;
 every(60000,()=>{pgPoll()},"page-checkins");
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pgPoll()});
+/* 4.159.3: a check-in only changes a person if nothing newer set their status. An older one (a late sync, a replay, a stale
+   "to confirm") used to overwrite a status set by hand, e.g. put TAD back to On Hand. */
+const ckNewer=(m,x)=>Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0,(m.by&&m.by.w!=="auto"&&+m.by.t)||0)>(+x.t||0)+1000;
 function ckApply(x,st,by){const m=S.roster.find(y=>y.id===x.mid);if(!m)return false;
+  if(x.state==="new"&&ckNewer(m,x)){x.state="no";x.dt=Date.now();x.dnote="Out of date: a newer status was already set";return false}
   if(STATUSES.includes(st))m.status=st;
   if(m.status==="On Hand"){delete m.start;delete m.end;delete m.loc;delete m.detail}
   else{if(x.from)m.start=x.from;if(x.to)m.end=x.to;else if(x.from)delete m.end;if(x.loc)m.loc=x.loc}
   const det=[x.oth,x.note].filter(Boolean).join(" · ");if(det)m.detail=det.slice(0,80);
   m.ckAt=Date.now();m.by={w:"self",n:String(x.who||m.rank+" "+lastOf(m)).slice(0,30),t:m.ckAt,c:by==="auto"?"auto":String(by||"").slice(0,24)};S.secAt=S.secAt||{};S.secAt[m.sec]=m.ckAt;x.state="ok";x.dt=Date.now();x.by=by||"";save();return true}
 window.ckApply=ckApply;window.ckLine=ckLine;
-const ckOpen=()=>(S.cks||[]).filter(x=>x.state==="new");
+/* 4.159.3: the "to confirm" count only holds check-ins that still matter. One older than 15 hours, replaced by a newer one from
+   the same person, or older than a status set since, is closed as out of date instead of piling up (it was stuck at 111). */
+const ckOpen=()=>{const L=S.cks||[],now=Date.now();let ch=false;const newest={};
+  for(const x of L)if(x.state==="new"&&x.mid&&(+x.t||0)>(newest[x.mid]||0))newest[x.mid]=+x.t||0;
+  for(const x of L){if(x.state!=="new")continue;const m=x.mid&&S.roster.find(y=>y.id===x.mid);let why="";
+    if(now-(+x.t||0)>15*36e5)why="Out of date (over 15 hours old)";
+    else if(x.mid&&(+x.t||0)<newest[x.mid])why="Out of date: they checked in again";
+    else if(m&&ckNewer(m,x))why="Out of date: a newer status was already set";
+    if(why){x.state="no";x.dt=now;x.dnote=why;ch=true}}
+  if(ch){try{rawSave()}catch(e){}}
+  return L.filter(x=>x.state==="new")};window.ckOpen=ckOpen;
 function ckRow(x){const m=x.mid&&S.roster.find(y=>y.id===x.mid);const open=x.state==="new";
   let h=`<div class="rrow" style="--sc:var(${open?"--brass":x.state==="ok"?"--s-onhand":"--warn"})"><div class="who"><b>${m?`<span data-pcard="${esc(m.id)}" style="cursor:pointer;text-decoration:underline;text-decoration-color:var(--line)">${esc(m.rank+" "+m.name)}</span>`:esc(x.who)}</b>${x.sec?` <span class="chip">${esc(x.sec)}</span>`:""}
     <div class="ph"><b>${esc(ckLine(x))}</b></div>${x.note?`<div class="ph">“${esc(x.note)}”</div>`:""}<div class="ph">${hhmm(x.t)} · ${ago(x.t)}${x.state==="ok"?" · ✓ Confirmed"+(x.by==="auto"?" (auto)":""):x.state==="no"?" · ✕ Not confirmed"+(x.dnote?": "+esc(x.dnote):""):""}</div></div>`;
