@@ -23,7 +23,7 @@ const NEWS=["Join a team without a link: type the team's 6-character join code, 
   "Owners: Requests to join has one-tap Approve or Decline, and Settings → Tools → Join code shows, renews or turns off your code.",
   "Message someone: a 1:1 conversation only the two of you can read. Official channel and Voice are cards on My page. Team chat is retired; its messages are kept under Feed.",
   "Calendar: Everyone events reach every section; a section's events only reach that section.",
-  "One People screen with section chips and Move to…; Email on the roster; Settings → Tools turns each tool on or off."];
+  "One People screen with section chips; select people, pick a section and slide to move them; Email on the roster; Settings → Tools turns each tool on or off."];
 function cards(){if(!lead()||!S.onb||S.welcomed===0)return "";
   /* 4.131.0: no "What's new" card at the top of the app. New features and changes are announced in the Official channel instead. */
   const synced=!!(S.sync&&S.sync.on);const due=!S.bkAt||Date.now()-S.bkAt>14*864e5;

@@ -193,8 +193,12 @@ test("People: one screen with section chips, multi-select Move to…, the owner'
     for (const c of cks.slice(0, 2)) { c.checked = true; c.dispatchEvent(new a.w.Event("change", { bubbles: true })); }
     assert.match(a.$("#pmBar").textContent, /2 selected/);
     const ids = cks.slice(0, 2).map((c) => c.dataset.psel);
-    a.$("#pmMove").click(); await sleep(20);
-    a.$('[data-pmto="ATT"]').click(); await sleep(30);
+    // 4.160.0: pick the section on the dock, then slide (keyboard Enter on the knob) to move
+    assert.ok(a.$("#pmBar .slck.off"), "slider is locked until a section is picked");
+    a.$('[data-pmdest="ATT"]').click(); await sleep(20);
+    assert.match(a.$("#pmBar .pm-prev").textContent, /ATT: \d+ → \d+/);
+    assert.deepEqual(J(a, `${JSON.stringify(ids)}.map(id=>S.roster.find(m=>m.id===id).sec!=="ATT")`), [true, true], "nothing moves before the slide");
+    a.$("#pmBar .slck-knob").dispatchEvent(new a.w.KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await sleep(500);
     assert.deepEqual(J(a, `${JSON.stringify(ids)}.map(id=>S.roster.find(m=>m.id===id).sec)`), ["ATT", "ATT"]);
     // a section leader: only their own section, no moving out
     a.w.eval(`S.role="oic";S.source="link";S.link={board:"b".repeat(14),wk:"w".repeat(32),ek:"",sec:"${k0}",unit:"ALPHA CO",mysec:"${k0}",me:"",sig:"",sent:0,err:"",rk2:"r".repeat(43),pulled:true,pt:Date.now()};S.roster=S.roster.filter(m=>m.sec==="${k0}");save();view="people";render();`); await sleep(20);
