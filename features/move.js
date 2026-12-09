@@ -14,7 +14,7 @@ function moveSheet(id){const m=S.roster.find(x=>x.id===id);if(!m||!canMove())ret
   const sh=$("#sheet");if(typeof sheetFocus==="function")sheetFocus();sh.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>sh.classList.add("open")));try{buzz()}catch(e){}}
 window.moveSheet=moveSheet;
 function doMove(id,to){const m=S.roster.find(x=>x.id===id);if(!m||!canMove())return;if(!SECTIONS.some(s=>s[0]===to)&&to!=="ATT")return;
-  const from=m.sec;if(from===to)return;m.sec=to;if(to!=="ATT")delete m.parent;
+  const from=m.sec;if(from===to)return;m.sec=to;m.secAt=Date.now();if(to!=="ATT")delete m.parent;
   S.secAt=S.secAt||{};S.secAt[to]=Date.now();if(from)S.secAt[from]=Date.now();
   try{actAdd("↔",m.rank+" "+lastOf(m)+" moved "+from+" → "+to,to.toLowerCase())}catch(e){}
   if(typeof afterRoster==="function")afterRoster(m.rank+" "+lastOf(m)+" moved to "+to);else{save();toast("Moved to "+to)}
