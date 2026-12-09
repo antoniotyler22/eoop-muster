@@ -24,6 +24,13 @@ for (let i = 0; i < 60 && !build; i++) {
 if (!build) throw new Error("Build " + BUILD + " did not finish processing in 60 minutes");
 if (build.attributes.usesNonExemptEncryption === null || build.attributes.usesNonExemptEncryption === undefined) {
   try { await api("PATCH", "/v1/builds/" + build.id, { data: { type: "builds", id: build.id, attributes: { usesNonExemptEncryption: false } } }) } catch (e) { console.log("encryption flag:", e.message) } }
+// 1b. REPLACE=1: the person asked to replace the version already with Apple. Cancel it so this one can take its place.
+if (process.env.REPLACE === "1") {
+  const pend = (await api("GET", `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW&limit=10`)).data;
+  for (const sb of pend) { await api("PATCH", "/v1/reviewSubmissions/" + sb.id, { data: { type: "reviewSubmissions", id: sb.id, attributes: { canceled: true } } }); console.log("Canceled review submission", sb.id, "(was " + sb.attributes.state + ")") }
+  if (!pend.length) console.log("Nothing waiting with Apple to cancel");
+  for (let i = 0; i < 20; i++) { const left = (await api("GET", `/v1/reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW,CANCELING&limit=10`)).data; if (!left.length) break; console.log("Waiting for the cancel to finish…"); await sleep(15000) }
+}
 // 2. find or make the App Store version
 const vs = (await api("GET", `/v1/apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=20`)).data;
 let ver = vs.find(v => v.attributes.versionString === VERSION);
