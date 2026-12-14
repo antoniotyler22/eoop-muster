@@ -60,7 +60,7 @@ async function sendIn(z,undo){const d=D(),f=d.feed;
   const o={k:"ck",cid:"c"+Date.now().toString(36)+rndId(4),me,mid:d.mid||"",sec:d.sec||"",st:undo?"Off Hand":"On Hand",oth:"",from:"",to:"",loc:"",note:(undo?"Auto check-in undone":"Auto: arrived at "+(z.name||"muster place")).slice(0,80),at:Date.now()};
   const ct=await fdEnc(f.ek,o);const meta={alert:{alert:"ck",feed:f.id,mk:f.mk}};
   const r=await SB.rpc("feed_req",{p_feed:f.id,p_member_key:f.mk,p_ct:ct},meta);if(r===null)throw new Error("offline");
-  try{SB.notify(null,meta.alert)}catch(e){}}
+  try{SB.notify(null,Object.assign({},meta.alert,{who:me,act:(undo?"Auto check-in undone":"Arrived at "+(z.name||"the muster place")).slice(0,90)}))}catch(e){}}
 async function arrive(z){await sendIn(z,false);S.gfDay=day()+"|"+hhmm();PEND=false;save();paint();stopWatch();toast("📍 Accounted for: you're at "+(z.name||"the muster place"))}
 function askNow(z){if(PEND)return;PEND=true;paint();toast("📍 You're at "+(z.name||"the muster place")+". Tap to confirm.")}
 async function check(manual){if(busy)return;const z=mz();if(!z||!(S.gfOn||manual))return;if(!manual&&blocked())return;

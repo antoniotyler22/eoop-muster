@@ -17,7 +17,7 @@ async function ackNote(f,pid,note){const me=f.me||(f.lk?(S.who&&S.who.n)||S.post
 /* ---------- member: ask ---------- */
 async function askSwap(d,ro,note){const f=memberFeed();if(!f)throw new Error("Your team Word of Mouth isn't on this phone yet.");if(!f.me)throw new Error("Set your name on Word of Mouth first.");
   const o={k:"req",rid:"r"+Date.now().toString(36)+rndId(4),ty:"Duty swap",from:d,to:"",tm:"",note:(ro+(note?" · "+note:"")).slice(0,200),me:f.me};
-  const ct=await fdEnc(f.ek,o);await SB.rpc("feed_req",{p_feed:f.id,p_member_key:f.mk,p_ct:ct});try{SB.notify(null,{alert:"req",feed:f.id,mk:f.mk})}catch(e){}
+  const ct=await fdEnc(f.ek,o);await SB.rpc("feed_req",{p_feed:f.id,p_member_key:f.mk,p_ct:ct});try{SB.notify(null,{alert:"req",feed:f.id,mk:f.mk,who:f.me,act:("Duty swap "+d).slice(0,90)})}catch(e){}
   f.myReqs=[{rid:o.rid,ty:o.ty,from:d,to:"",tm:"",t:Date.now()}].concat(f.myReqs||[]).slice(0,30);S.swapAsked=S.swapAsked||{};S.swapAsked[d+"|"+ro]=Date.now();save()}
 let open="";
 function meDuty(){if(view!=="me"||!S.me||!S.me.d||String(S.me.pk)==="preview")return;const D=S.me.d;const today=dkey();

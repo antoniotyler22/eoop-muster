@@ -8,7 +8,7 @@ test("notify skips the poster by device id and keeps one sign-up per phone", () 
   const src = fs.readFileSync(new URL("../supabase/functions/notify/index.ts", import.meta.url), "utf8");
   assert.match(src, /s\?\.dev === dev/);
   assert.match(src, /function pickSubs/);
-  assert.match(src, /feedSend\(f, urg, skip, dev\)/);
+  assert.match(src, /feedSend\(f, urg, skip, dev, who\)/);
 });
 
 test("feed post alerts go to every phone, the poster too (no skip, no device id); the id is not synced", async () => {

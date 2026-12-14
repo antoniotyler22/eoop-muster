@@ -61,17 +61,22 @@ function diff(a,b){const out=[];const A=new Set(a.ids),B=new Set(b.ids);
   if(a.ids.length!==b.ids.length||b.ids.some(id=>!A.has(id)))out.push("roster");
   for(const k of ["status","ready"])if(b.ids.some(id=>A.has(id)&&a.per[k][id]!==b.per[k][id]))out.push(k);
   if(a.calAll!==b.calAll)out.push("cal");if(a.duty!==b.duty)out.push("duty");if(a.events!==b.events)out.push("events");return out}
-let base=null,pend=new Set(),sendT=null;
+let base=null,pend=new Set(),sendT=null,pendWho=new Map();
+/* 4.160.1: name who changed (rank last name: new status) so the alert says what happened, not just "Statuses changed" */
+function nameOf(m){try{return (String(m.rank||"")+" "+(typeof lastOf==="function"?lastOf(m):String(m.name||"").split(",")[0])).trim().toUpperCase()}catch(e){return ""}}
+function noteWho(a,b){try{const R=Array.isArray(S.roster)?S.roster:[];for(const m of R){if(a.per.status[m.id]!==undefined&&a.per.status[m.id]!==b.per.status[m.id]){const n=nameOf(m);if(n)pendWho.set(m.id,n+": "+String(m.status||"updated").slice(0,24))}}}catch(e){}}
 const eligible=()=>S.source!=="sample"&&typeof canEdit==="function"&&canEdit()&&!!teamFeed();
 function watch(){if(!Array.isArray(S.roster))return;const now=snap();
-  if(base&&eligible()&&Date.now()-touchT<2500){for(const k of diff(base,now))pend.add(k);
+  if(base&&eligible()&&Date.now()-touchT<2500){for(const k of diff(base,now))pend.add(k);if(pend.has("status"))noteWho(base,now);
     if(pend.size){clearTimeout(sendT);sendT=setTimeout(flush,30000)}}
   base=now}
 async function flush(){if(!pend.size)return;const f=teamFeed();if(!f||!eligible()){pend.clear();return}
   const what=[...pend];pend.clear();const skip=await endpoint();
-  SB.notify(null,Object.assign({team:f.id,k:f.lk||f.mk,what},skip?{skip}:{}));
+  const nm=[...pendWho.values()];pendWho.clear();const by=typeof fdBy==="function"?fdBy(f):"";
+  const nx=what.length===1&&what[0]==="status"&&nm.length&&by?{who:by,act:(nm.slice(0,3).join("; ")+(nm.length>3?" +"+(nm.length-3)+" more":"")).slice(0,90)}:{};
+  SB.notify(null,Object.assign({team:f.id,k:f.lk||f.mk,what},nx,skip?{skip}:{}));
   /* the company this platoon rolls up to sees the same people: its Word of Mouth (CO, XO, 1stSgt, other platoons) gets it too */
-  for(const c of (S.feeds||[]).filter(x=>x.hub2&&x.mk&&x.id!==f.id).slice(0,2))SB.notify(null,Object.assign({team:c.id,k:c.lk||c.mk,what},skip?{skip}:{}))}
+  for(const c of (S.feeds||[]).filter(x=>x.hub2&&x.mk&&x.id!==f.id).slice(0,2))SB.notify(null,Object.assign({team:c.id,k:c.lk||c.mk,what},nx,skip?{skip}:{}))}
 window.taFlush=flush;
 {const _save=save;save=function(){const r=_save.apply(this,arguments);try{watch()}catch(e){}return r}}
 {const _raw=rawSave;rawSave=function(){const r=_raw.apply(this,arguments);try{if(base)base=snap()}catch(e){}return r}}
