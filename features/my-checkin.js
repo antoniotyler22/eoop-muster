@@ -64,7 +64,7 @@ async function send(){grab();const m=me();if(!m)return;const st=c.st,v=c.v;
   const x={st,oth:st==="Other"?String(v.oth||"").trim().slice(0,80):"",from:st==="On Hand"?"":String(v.from||"").slice(0,10),to:st==="On Hand"?"":String(v.to||"").slice(0,10),loc:st==="On Hand"?"":String(v.loc||"").trim().slice(0,60),note:String(v.note||"").trim().slice(0,80)};
   if(viewOnly()){const f=memberFeed();if(!f){toast("No team Word of Mouth on this phone to send it through.");return}
     const o={k:"ck",cid:"c"+Date.now().toString(36)+rndId(4),me:m.rank+" "+lastOf(m),mid:m.uid||m.id,sec:m.sec||"",st,oth:x.oth,from:x.from,to:x.to,loc:x.loc,note:x.note,at:Date.now()};
-    try{const ct=await fdEnc(f.ek,o);const meta={alert:{alert:"ck",feed:f.id,mk:f.mk}};const r=await SB.rpc("feed_req",{p_feed:f.id,p_member_key:f.mk,p_ct:ct},meta);if(r!==null)try{SB.notify(null,meta.alert)}catch(e){}
+    try{const ct=await fdEnc(f.ek,o);const meta={alert:{alert:"ck",feed:f.id,mk:f.mk}};const r=await SB.rpc("feed_req",{p_feed:f.id,p_member_key:f.mk,p_ct:ct},meta);if(r!==null)try{SB.notify(null,Object.assign({},meta.alert,{who:o.me,act:("Now: "+(o.st===(typeof CK_OTHER!=="undefined"?CK_OTHER:"Other")&&o.oth?o.oth:o.st)+(o.loc?" · "+o.loc:"")).slice(0,90)}))}catch(e){}
       m.ckAt=Date.now();c={open:false,st:"",v:{}};rawSave();redraw();toast("📍 Sent. Your leader confirms it.")}catch(e){toast("Couldn't send. Check signal and try again.")}return}
   if(st!==m.status){delete m.start;delete m.end;delete m.loc;delete m.detail}
   m.status=st;delete m.noAuto;

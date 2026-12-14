@@ -36,6 +36,7 @@ const cors = {
 webpush.setVapidDetails("mailto:antoniotyler22@gmail.com", Deno.env.get("VAPID_PUBLIC")!, Deno.env.get("VAPID_PRIVATE")!);
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const VER = "4.74.11";
+const tgOf = (v: unknown): string => (typeof v === "string" && /^[A-Za-z0-9_.:-]{1,40}$/.test(v) ? v : "");
 const out = (t: string, status = 200) => new Response(t, { status, headers: cors });
 // A database error (for example the service role lost its table rights) must never read as "no sub": that hid a
 // week of dead alerts. Log it and answer 500 so the failure shows in the logs and the owner's Health tab.
@@ -78,7 +79,7 @@ async function apnsSend(token: string, p: Record<string, unknown>, urgent: boole
   const second = first === "api.push.apple.com" ? "api.sandbox.push.apple.com" : "api.push.apple.com";
   try {
     const jwt = await apnsToken();
-    const body = JSON.stringify({ aps: apsFor(p, urgent, Deno.env.get("APNS_CRITICAL") === "1"), open: p.open, sos: p.sos });
+    const body = JSON.stringify({ aps: apsFor(p, urgent, Deno.env.get("APNS_CRITICAL") === "1"), open: p.open, sos: p.sos, tg: p.tg });
     const send = (host: string) => fetch(`https://${host}/3/device/${token}`, {
       method: "POST",
       headers: { authorization: "bearer " + jwt, "apns-topic": Deno.env.get("APNS_TOPIC") || "com.antoniotyler.accountedfor", "apns-push-type": "alert", "apns-priority": urgent ? "10" : "5", "content-type": "application/json" },
@@ -233,21 +234,21 @@ function pickSubs(subs: { id: number; sub: any }[], skip: string, dev: string, k
   return { list, stale };
 }
 
-async function feed(id: string, lk: string, urg: boolean, skip = "", dev = "") {
+async function feed(id: string, lk: string, urg: boolean, skip = "", dev = "", who = "") {
   const { data: f, error: e0 } = await db.from("feeds").select("*").eq("id", id).maybeSingle();
   if (e0) return dbErr(e0);
   if (!f) return out("no feed");
   const dig = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(lk)));
   const hex = Array.from(dig).map((b) => b.toString(16).padStart(2, "0")).join("");
   if (hex !== f.leader_key_hash && !(f.poster_key_hash && hex === f.poster_key_hash)) return out("not allowed", 403);
-  return out(await feedSend(f, urg, skip, dev));
+  return out(await feedSend(f, urg, skip, dev, who));
 }
 
 // Shared by the app's call (above) and the database queue (drain). Whichever comes first claims the newest post;
 // the other finds "already sent". The queue waits 20 s, so the app's call (which knows Urgent and skips the
 // poster's own phone) normally wins and the queue only fills in when the poster's phone lost signal.
 // deno-lint-ignore no-explicit-any
-async function feedSend(f: any, urg: boolean, skip: string, dev = ""): Promise<string> {
+async function feedSend(f: any, urg: boolean, skip: string, dev = "", who = ""): Promise<string> {
   // control posts (pins, poll tallies) start with "c:" and never alert anyone
   const { data: recent } = await db.from("feed_posts").select("id,ct").eq("feed_id", f.id).order("id", { ascending: false }).limit(20);
   const p = (recent ?? []).find((x) => !String(x.ct ?? "").startsWith("c:"));
@@ -257,15 +258,15 @@ async function feedSend(f: any, urg: boolean, skip: string, dev = ""): Promise<s
   if (!claimed || !claimed.length) return "already sent";
   const { data: subs } = await db.from("feed_subs").select("id,sub").eq("feed_id", f.id).limit(500);
   const payload = urg
-    ? { title: "⚠ URGENT: new word", body: "Open Feed to read it and tap Got it.", help: true, open: "feed" }
-    : { title: "New word in Feed", body: "Open Feed to read it and tap Got it.", help: false, open: "feed" };
+    ? { title: who ? "⚠ URGENT from " + who : "⚠ URGENT: new word", body: "Open Feed to read it and tap Got it.", help: true, open: "feed", tg: String(p.id) }
+    : { title: who ? "New word from " + who : "New word in Feed", body: "Open Feed to read it and tap Got it.", help: false, open: "feed", tg: String(p.id) };
   const { list, stale } = pickSubs(subs ?? [], skip, dev);
   if (stale.length) await db.from("feed_subs").delete().in("id", stale);
   return "sent " + await sendSubs(list, payload, urg, 86400);
 }
 
 const WHAT: Record<string, string> = { roster: "People were added or removed", status: "Statuses changed", cal: "The calendar changed", duty: "The duty roster changed", ready: "Due-outs changed", events: "Events changed", sec: "A section sent an update", ask: "The company sent your platoon an ask" };
-async function team(id: string, k: string, what: string[], skip: string, dev = "") {
+async function team(id: string, k: string, what: string[], skip: string, dev = "", who = "", act = "") {
   const { data: f, error: e0 } = await db.from("feeds").select("*").eq("id", id).maybeSingle();
   if (e0) return dbErr(e0);
   if (!f) return out("no feed");
@@ -282,6 +283,8 @@ async function team(id: string, k: string, what: string[], skip: string, dev = "
     ? { title: "🔔 Test alert", body: "Your leader is checking alerts. You're set: nothing to do.", help: false, open: "board" }
     : what.includes("ask")
     ? { title: "📋 Company ask", body: "The company sent your platoon an ask. Open Company to answer.", help: false, open: "co" }
+    : who && act
+    ? { title: "📋 " + who, body: act, help: false, open: "board" }
     : { title: "📋 Team update", body: (lines.length ? lines.join(". ") : "Something changed") + ". Open the app to see.", help: false, open: "board" };
   const { data: subs } = await db.from("feed_subs").select("id,sub").eq("feed_id", id).limit(500);
   const { list, stale } = pickSubs(subs ?? [], skip, dev, isTest);
@@ -332,7 +335,7 @@ async function reqSend(f: any): Promise<string> {
 
 // {alert: "req"|"prob"|"rep"|"ck", feed, mk}: a member sent a request, a check-in or reported a problem; buzz the OIC (at most every 15 s).
 // Goes to the OIC's phone (leader_sub) and every leader phone on the team list (co-leaders, editors: subs marked lead).
-async function alertOic(id: string, mk: string, kind: string) {
+async function alertOic(id: string, mk: string, kind: string, who = "", act = "", tg = "") {
   const { data: f, error: e0 } = await db.from("feeds").select("*").eq("id", id).maybeSingle();
   if (e0) return dbErr(e0);
   if (!f) return out("no feed");
@@ -352,12 +355,12 @@ async function alertOic(id: string, mk: string, kind: string) {
     if (!await claimReqs(f, max)) return out("already sent");
   } else await db.from("feeds").update({ leader_push_at: new Date().toISOString() }).eq("id", id);
   const payload = kind === "ck"
-    ? { title: "📍 New check-in", body: "Someone checked in from their phone. Open Check-ins to confirm.", help: false, open: "checkins" }
+    ? { title: who ? "📍 " + who + " checked in" : "📍 New check-in", body: act || (who ? "Open Check-ins to confirm." : "Someone checked in from their phone. Open Check-ins to confirm."), help: false, open: "checkins", tg }
     : kind === "rep"
     ? { title: "⚑ Post reported", body: "A member reported a Feed post. Review it within 24 hours: open Feed.", help: true, open: "feed" }
     : kind === "prob"
-    ? { title: "⚠ Problem reported", body: "Someone flagged a problem with a Feed post. Open Feed to see who.", help: true, open: "feed" }
-    : { title: "📨 New request", body: "Someone sent a leave, liberty or appointment request. Open Feed to approve.", help: false, open: "feed" };
+    ? { title: who ? "⚠ " + who + " flagged a problem" : "⚠ Problem reported", body: act || "Someone flagged a problem with a Feed post. Open Feed to see who.", help: true, open: "feed", tg }
+    : { title: who ? "📨 " + who + " sent a request" : "📨 New request", body: act || (who ? "Open Feed to approve." : "Someone sent a leave, liberty or appointment request. Open Feed to approve."), help: false, open: "feed", tg };
   const urgent = kind !== "req" && kind !== "ck";
   let r = "none";
   if (f.leader_sub) {
@@ -527,7 +530,7 @@ async function dmAlert(id: string, key: string, by: string, dev: string, ti = ""
   if (error) return dbErr(error);
   // deno-lint-ignore no-explicit-any
   const list = (subs ?? []).filter((s: any) => !(dev && s.sub?.dev === dev));
-  const payload = { title: ti ? "💬 " + ti : "💬 New message", body: tx || "Open Accounted For to read it.", help: false, open: "dm" };
+  const payload = { title: ti ? "💬 " + ti : "💬 New message", body: tx || "Open Accounted For to read it.", help: false, open: "dm", tg: id };
   const dead: number[] = [];
   // deno-lint-ignore no-explicit-any
   await Promise.allSettled(list.map(async (s: any) => { if ((await pushAny(s.sub, payload, true, 3600)) === "gone") dead.push(s.id); }));
@@ -623,12 +626,12 @@ Deno.serve(async (req) => {
   const skip = typeof body.skip === "string" ? body.skip.slice(0, 600) : "";
   const dev = typeof body.dev === "string" && /^[a-z0-9]{8,40}$/.test(body.dev) ? body.dev : "";
   if (typeof body.team === "string" && /^[a-z0-9]{10,20}$/.test(body.team) && typeof body.k === "string" && /^[a-z0-9]{24,40}$/.test(body.k))
-    return team(body.team, body.k, Array.isArray(body.what) ? body.what.filter((w): w is string => typeof w === "string").slice(0, 8) : [], skip, dev);
+    return team(body.team, body.k, Array.isArray(body.what) ? body.what.filter((w): w is string => typeof w === "string").slice(0, 8) : [], skip, dev, cut(body.who, 40), cut(body.act, 90));
   if ((body.alert === "req" || body.alert === "prob" || body.alert === "rep" || body.alert === "ck") && typeof body.feed === "string" && /^[a-z0-9]{10,20}$/.test(body.feed) && typeof body.mk === "string" && /^[a-z0-9]{24,40}$/.test(body.mk))
-    return alertOic(body.feed, body.mk, body.alert);
+    return alertOic(body.feed, body.mk, body.alert, cut(body.who, 40), cut(body.act, 90), tgOf(body.tg));
   if (typeof body.recall === "string" && /^[a-z0-9]{8,16}$/.test(body.recall)) return recall(body.recall);
   if (typeof body.board === "string" && /^[a-z0-9]{10,20}$/.test(body.board)) return board(body.board);
   if (typeof body.feed === "string" && /^[a-z0-9]{10,20}$/.test(body.feed) && typeof body.lk === "string" && /^[a-z0-9]{24,40}$/.test(body.lk))
-    return feed(body.feed, body.lk, body.urg === true, skip, dev);
+    return feed(body.feed, body.lk, body.urg === true, skip, dev, cut(body.who, 40));
   return out("bad", 400);
 });

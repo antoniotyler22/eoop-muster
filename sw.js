@@ -76,19 +76,20 @@ self.addEventListener("push", e => {
   if (sos) e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => ws.forEach(w => { try { w.postMessage({ type: "sos", sos }); } catch (x) {} })));
   e.waitUntil(self.registration.showNotification(title, {
     body: d.body || "Open the recall to see who.", tag: d.open === "sos" ? "sos" : d.open === "dm" ? "dm" : d.open === "talk" ? "talk" : d.open === "feed" ? "feed" : d.open === "board" ? "team" : d.help ? "recall-help" : (d.open === "live" ? "board" : "recall"), renotify: true,
-    icon: "./icon-192.png", badge: "./icon-192.png", requireInteraction: !!d.help, data: { open: ["live", "feed", "board", "checkins", "co", "owner", "recall", "dm", "talk", "sos"].includes(d.open) ? d.open : "recall", sos }, vibrate: d.help ? [300, 100, 300, 100, 300] : [120]
+    icon: "./icon-192.png", badge: "./icon-192.png", requireInteraction: !!d.help, data: { open: ["live", "feed", "board", "checkins", "co", "owner", "recall", "dm", "talk", "sos"].includes(d.open) ? d.open : "recall", sos, tg: /^[A-Za-z0-9_.:-]{1,40}$/.test(String(d.tg || "")) ? String(d.tg) : "" }, vibrate: d.help ? [300, 100, 300, 100, 300] : [120]
   }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
   const open = (e.notification.data && e.notification.data.open) || "recall";
   const sx = e.notification.data && e.notification.data.sos;
-  const dest = sx ? "./#sos:" + encodeURIComponent(JSON.stringify(sx)) : "./#" + open;
+  const tg = (e.notification.data && e.notification.data.tg) || "";
+  const dest = sx ? "./#sos:" + encodeURIComponent(JSON.stringify(sx)) : "./#" + open + (tg ? ":" + tg : "");
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => {
     for (const w of ws) {
       if (w.url.includes(self.registration.scope)) {
         /* tell the open app where to go (works even when the address already ends in the same #word), then bring it forward */
-        try { w.postMessage({ type: "open", open, sos: sx }); } catch (x) {}
+        try { w.postMessage({ type: "open", open, sos: sx, tg }); } catch (x) {}
         return w.focus();
       }
     }
