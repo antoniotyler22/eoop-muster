@@ -65,6 +65,7 @@ function apsFor(p: any, urgent: boolean, criticalOn: boolean): any {
   const aps: any = { alert: { title: p.title, body: p.body }, sound: "default", "interruption-level": urgent ? "time-sensitive" : "active" };
   // 4.126.0 quieter defaults: routine section updates and team changes arrive silently (no sound, no screen wake).
   const routine = !urgent && !p.help && (p.open === "live" || ((p.open === "board" || p.open === "co") && !/Test alert/.test(String(p.title || ""))));
+  const tid = ({ feed: "word", recall: "checkins", checkins: "checkins", dm: "messages", talk: "chat", live: "sections", board: "team", co: "team" })[String(p.open || "")]; if (tid) aps["thread-id"] = tid; // 4.161.0: the iPhone stacks alerts of one kind into a single group
   if (routine) { delete aps.sound; aps["interruption-level"] = "passive"; }
   if (criticalOn && p.crit === true) { aps.sound = { critical: 1, name: "default", volume: 1.0 }; aps["interruption-level"] = "critical"; }
   return aps;
