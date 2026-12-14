@@ -33,7 +33,7 @@ function panel(){const c=cur();
 function summary(){const m=muted();return m.length?"Off: "+m.map(k=>(TYPES.find(t=>t[0]===k)||[])[1]).join(", ")+".":"Every kind of alert is on."}
 window.ntfPanelHtml=panel;
 {const _r=render;render=function(){const r=_r.apply(this,arguments);
-  try{if(view==="data"){const m=$("#main");if(m&&!m.querySelector("#ntfPanel")){const q=m.querySelector("#qhPanel");if(q)q.insertAdjacentHTML("beforebegin",panel());else m.insertAdjacentHTML("afterbegin",panel())}}}catch(e){}return r}}
+  try{if(view==="data"){const m=$("#main");if(m&&!m.querySelector("#alogPanel")&&window.alogPanelHtml)m.insertAdjacentHTML("afterbegin",window.alogPanelHtml());if(m&&!m.querySelector("#ntfPanel")){const q=m.querySelector("#qhPanel");if(q)q.insertAdjacentHTML("beforebegin",panel());else m.insertAdjacentHTML("afterbegin",panel())}}}catch(e){}return r}}
 document.addEventListener("change",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.ntf)return;const k=t.dataset.ntf;if(!TYPES.some(x=>x[0]===k))return;
   S.ntf=Object.assign({},cur(),{[k]:!!t.checked});save();resign();const n=$("#ntfNote");if(n)n.textContent=summary()});
 /* phones signed up before this version: send the defaults once so the quieter settings take effect */

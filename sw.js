@@ -72,6 +72,7 @@ self.addEventListener("fetch", e => {
 self.addEventListener("push", e => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) {}
   const title = d.title || "New check-in";
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => ws.forEach(w => { try { w.postMessage({ type: "alertlog", ti: title, bd: d.body || "", o: d.open || "", tg: d.tg || "" }); } catch (x) {} })));
   const sos = d.open === "sos" && d.sos && typeof d.sos === "object" ? { id: String(d.sos.id || "").slice(0, 20), w: String(d.sos.w || "").slice(0, 30), k: String(d.sos.k || "").slice(0, 10), la: d.sos.la, ln: d.sos.ln, ac: d.sos.ac, t: Date.now() } : null;
   if (sos) e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(ws => ws.forEach(w => { try { w.postMessage({ type: "sos", sos }); } catch (x) {} })));
   e.waitUntil(self.registration.showNotification(title, {

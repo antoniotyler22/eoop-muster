@@ -140,6 +140,7 @@ export const SOURCES = [
   "features/acting-as.js",
   "features/reconnect.js",
   "features/notify-types.js",
+  "features/alert-log.js",
   "features/roster-email.js",
   "features/team-name.js",
   "features/tool-switches.js",
