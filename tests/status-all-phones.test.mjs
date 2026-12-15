@@ -174,7 +174,7 @@ test("live status: a change reaches every phone through the server alone, OIC ph
     assert.equal(await st(hq, "h1"), "Leave", "the HQ leader sees their own section's change");
     // an older write never beats a newer one
     const before = JSON.stringify(Object.values(srv.D.status).map((r) => r.t).sort());
-    await ut.w.eval(`S.roster.find(m=>m.id==="u1").status="On Hand";save()`);
+    await ut.w.eval(`const m=S.roster.find(m=>m.id==="u1");m.status="On Hand";m.ut=Date.now();save()`); /* a hand pick stamps the time, as the status sheet does */
     await tick(ut, ut2);
     assert.equal(await st(ut2, "u1"), "On Hand", "changing back works too");
     assert.notEqual(JSON.stringify(Object.values(srv.D.status).map((r) => r.t).sort()), before);
