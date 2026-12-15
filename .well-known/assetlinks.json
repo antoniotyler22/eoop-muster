@@ -1,0 +1,11 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.antoniotyler.accountedfor",
+      "sha256_cert_fingerprints":
+        ["08:6E:B4:13:56:D4:28:D0:7B:2F:2C:19:E6:E7:57:6E:3B:3F:3A:E0:E1:FA:38:D7:F6:88:A8:AC:71:49:E6:EF"]
+    }
+  }
+]
