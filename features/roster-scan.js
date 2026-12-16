@@ -120,7 +120,7 @@ document.addEventListener("click",e=>{const t=e.target;if(!t.closest||view!=="sc
     if(navigator.share)navigator.share({title:ti,text:v}).catch(()=>{});else location.href="mailto:?subject="+encodeURIComponent(ti)+"&body="+encodeURIComponent(v.slice(0,1800));return}
   if(t.closest("#scTextPdf")){const v=($("#scText")||{}).value||"",ti=($("#scTitle")||{}).value||"Scanned text";sharePdf(makePdf(textPages(ti,v),ti),ti).then(r=>{if(r!=="cancel")toast(r==="shared"?"📄 PDF ready":"📄 PDF saved to Downloads")});return}
   if(t.closest("#rsApply")){let n=0;for(const r of st.rows){if(!r.on||!r.id||!r.st)continue;const m=S.roster.find(x=>x.id===r.id);if(!m)continue;
-      if(m.status!==r.st){delete m.start;delete m.end;delete m.loc;delete m.detail}m.status=r.st;delete m.noAuto;if(r.st!=="On Hand"&&r.note)m.detail=r.note.slice(0,80);S.secAt=S.secAt||{};S.secAt[m.sec]=Date.now();n++}
+      if(m.status!==r.st){delete m.start;delete m.end;delete m.loc;delete m.detail}m.status=r.st;m.ut=Date.now();delete m.noAuto;if(r.st!=="On Hand"&&r.note)m.detail=r.note.slice(0,80);S.secAt=S.secAt||{};S.secAt[m.sec]=Date.now();n++}
     try{actAdd("📷","Paper roster scan: "+n+" status"+(n===1?"":"es")+" updated","board")}catch(e){}
     save();st={phase:"choose",kind:"",rows:[],err:"",pages:[],text:"",title:"",clean:true,pdf:null};view="board";render();window.scrollTo(0,0);toast("📷 "+n+" status"+(n===1?"":"es")+" updated");return}});
 const css=document.createElement("style");css.textContent=`.rs-row{display:flex;flex-direction:column;gap:6px;align-items:stretch}.rs-spin{width:36px;height:36px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--s-onhand);margin:0 auto;animation:rsSp .8s linear infinite}@keyframes rsSp{to{transform:rotate(360deg)}}
