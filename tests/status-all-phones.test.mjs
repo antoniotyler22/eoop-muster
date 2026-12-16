@@ -70,7 +70,7 @@ test("a section leader's change reaches the OIC, other leader phones and access-
     await oic.w.eval("rpPublish(true)"); await sleep(150);
     await pull(a); await pull(a2);
     assert.equal(await st(a, "u1"), "On Hand", "leader loaded the roster");
-    await a.w.eval(`S.roster.find(m=>m.id==="u1").status="TAD";save()`);
+    await a.w.eval(`{const m_=S.roster.find(m=>m.id==="u1");m_.status="TAD";m_.ut=Date.now()}save()`);
     await a.w.eval("linkPush(true)"); await sleep(250);
     await oicSees(oic);
     assert.equal(await st(oic, "u1"), "TAD", "OIC sees the leader's change");
@@ -88,7 +88,7 @@ test("the OIC's change reaches leaders and access-link phones", async () => {
   const a = await lead("UT", skUT), edit = await access("sncoic"), view = await access("view");
   try {
     await oic.w.eval("rpPublish(true)"); await sleep(150); await pull(a);
-    await oic.w.eval(`S.roster.find(m=>m.id==="u2").status="Leave";save()`);
+    await oic.w.eval(`{const m_=S.roster.find(m=>m.id==="u2");m_.status="Leave";m_.ut=Date.now()}save()`);
     await oic.w.eval("rpPublish(true)"); await oic.w.eval("syncPush(true)"); await sleep(200);
     await pull(a); await edit.w.eval("syncPull(true)"); await view.w.eval("syncPull(true)"); await sleep(150);
     assert.equal(await st(a, "u2"), "Leave", "leader sees the OIC's change");
@@ -102,7 +102,7 @@ test("a can-edit access phone's change reaches the OIC, leaders and view-only ph
   const a = await lead("UT", skUT), edit = await access("sncoic"), view = await access("view");
   try {
     await oic.w.eval("rpPublish(true)"); await sleep(150); await pull(a);
-    await edit.w.eval(`S.roster.find(m=>m.id==="u1").status="SIQ";save()`);
+    await edit.w.eval(`{const m_=S.roster.find(m=>m.id==="u1");m_.status="SIQ";m_.ut=Date.now()}save()`);
     await edit.w.eval("syncPush(true)"); await sleep(200);
     await oic.w.eval("syncPull(true)"); await sleep(150);
     assert.equal(await st(oic, "u1"), "SIQ", "OIC gets the editor's change");
@@ -138,8 +138,8 @@ test("two people change different Marines at the same time: both changes survive
   const a = await lead("UT", skUT), edit = await access("sncoic");
   try {
     await oic.w.eval("rpPublish(true)"); await sleep(150); await pull(a);
-    await edit.w.eval(`S.roster.find(m=>m.id==="u1").status="SIQ";save()`);
-    await oic.w.eval(`S.roster.find(m=>m.id==="h1").status="Leave";save()`);
+    await edit.w.eval(`{const m_=S.roster.find(m=>m.id==="u1");m_.status="SIQ";m_.ut=Date.now()}save()`);
+    await oic.w.eval(`{const m_=S.roster.find(m=>m.id==="h1");m_.status="Leave";m_.ut=Date.now()}save()`);
     await edit.w.eval("syncPush(true)"); await sleep(200);
     await oic.w.eval("syncPush(true)"); await sleep(250);
     await edit.w.eval("syncPull(true)"); await sleep(150);
@@ -158,7 +158,7 @@ test("live status: a change reaches every phone through the server alone, OIC ph
   try {
     await oic.w.eval("rpPublish(true)"); await sleep(150); await pull(ut); await pull(ut2); await pull(hq);
     await tick(oic, ut, ut2, hq, edit, view); // everyone seeds and settles
-    await ut.w.eval(`S.roster.find(m=>m.id==="u1").status="TAD";save()`);
+    await ut.w.eval(`{const m_=S.roster.find(m=>m.id==="u1");m_.status="TAD";m_.ut=Date.now()}save()`);
     await tick(ut); // the leader's change goes to the server
     await tick(hq, edit, view); // the OIC phone does nothing at all
     assert.equal(await st(hq, "u1"), undefined, "an HQ leader's phone never gets UT's people (leaders only hold their own section)");
@@ -169,7 +169,7 @@ test("live status: a change reaches every phone through the server alone, OIC ph
     await tick(oic);
     assert.equal(await st(oic, "u1"), "TAD", "the OIC's phone gets it when it opens");
     // an access phone changes someone: leaders see it with the OIC still idle
-    await edit.w.eval(`S.roster.find(m=>m.id==="h1").status="Leave";save()`);
+    await edit.w.eval(`{const m_=S.roster.find(m=>m.id==="h1");m_.status="Leave";m_.ut=Date.now()}save()`);
     await tick(edit, hq);
     assert.equal(await st(hq, "h1"), "Leave", "the HQ leader sees their own section's change");
     // an older write never beats a newer one
@@ -189,7 +189,7 @@ test("live status: server without part 51 stays quiet and the old relay keeps wo
   try {
     await a.w.eval(`S.mode="military";S.source="mol";S.welcomed=1;S.onb=true;S.role="oic";S.roster=${PEOPLE};S.board={id:"board1234567",rk:"r".repeat(30),wk:"w".repeat(30),ek:b64url(crypto.getRandomValues(new Uint8Array(32))),sk:{},rsig:{},rat:{},after:0,last:{}};save()`);
     await a.w.eval("stTick()"); await sleep(150);
-    await a.w.eval(`S.roster[0].status="Leave";save()`); await a.w.eval("stTick()"); await sleep(150);
+    await a.w.eval(`{const m_=S.roster[0];m_.status="Leave";m_.ut=Date.now()}save()`); await a.w.eval("stTick()"); await sleep(150);
     assert.equal(await st(a, "u1"), "Leave", "local change untouched");
     assert.deepEqual(a.errors, []);
   } finally { await a.close(); }
@@ -203,7 +203,7 @@ test("live status: the other phones see who changed a status and when, and never
   try {
     await oic.w.eval("rpPublish(true)"); await sleep(150); await pull(ut); await pull(ut2);
     await tick(oic, ut, ut2, view);
-    await ut.w.eval(`S.who={id:"",n:"SSgt Smith"};S.roster.find(m=>m.id==="u1").status="TAD";save()`);
+    await ut.w.eval(`S.who={id:"",n:"SSgt Smith"};{const m_=S.roster.find(m=>m.id==="u1");m_.status="TAD";m_.ut=Date.now()}save()`);
     await tick(ut); await tick(ut2, view, oic);
     for (const [name, p] of [["second leader phone", ut2], ["view-only phone", view], ["OIC phone", oic]]) {
       const b = await by(p, "u1");

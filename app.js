@@ -816,7 +816,7 @@ function applySectionUpdates(text){const lines=String(text).split(/\r?\n/).map(x
     for(const part of p.slice(4)){const [cd,list]=part.split("=");if(!list)continue;
       for(const t of list.split(";")){const m=find(t);if(!m){miss.push(t.replace(/\./g," "));continue}
         if(cd==="LD")dSet[m.id]="Light Duty";else if(cd==="LIM")dSet[m.id]="LIMDU";else if(SDEC[cd])stSet[m.id]=okSt(SDEC[cd])}}
-    let ch=0;ms.forEach(m=>{const ns=stSet[m.id]||"On Hand";const nd=dSet[m.id]||"Full Duty";if(m.status!==ns||dutyOf(m)!==nd)ch++;m.status=ns;m.duty=nd});
+    let ch=0;ms.forEach(m=>{const ns=stSet[m.id]||"On Hand";const nd=dSet[m.id]||"Full Duty";if(m.status!==ns||dutyOf(m)!==nd){ch++;m.ut=Date.now()}m.status=ns;m.duty=nd}); /* 4.163.0: a pasted report is a real update, so it is stamped */
     const sent=+p[2];res.push(code+": "+ch+" changed"+(miss.length?", "+miss.length+" not found ("+miss.join(", ")+")":"")+(sent!==ms.length?" · their strength "+sent+", yours "+ms.length:""))}
   save();return res}
 
@@ -1296,7 +1296,9 @@ function ckPack(sec){try{const now=Date.now(),L=Array.isArray(S.cks)?S.cks:[];co
   return out}catch(e){return []}}
 async function rpPublish(force){const B=S.board;if(!B||!B.sk||rpBusy||S.role==="view")return;rpBusy=true;
   try{const f=mainFeed();const feed=f&&f.pk?{id:f.id,mk:f.mk,ek:f.ek,pk:f.pk,unit:f.unit}:null;B.rsig=B.rsig||{};let n=0;
-    for(const [sec,k] of Object.entries(B.sk)){const ms=S.roster.filter(m=>m.sec===sec).map(m=>{const o={};for(const x of RPF)if(m[x]!=null&&m[x]!=="")o[x]=x==="duty"?dutyOf(m):m[x];o.duty=dutyOf(m);try{const u=window.ckTouched?window.ckTouched(m):0;if(u)o.ut=u}catch(e){}return o});
+    for(const [sec,k] of Object.entries(B.sk)){const ms=S.roster.filter(m=>m.sec===sec).map(m=>{const o={};for(const x of RPF)if(m[x]!=null&&m[x]!=="")o[x]=x==="duty"?dutyOf(m):m[x];o.duty=dutyOf(m);/* 4.163.0: only a real update is shared as "last updated". ckTouched also counts the first history line (when this phone first saw the person),
+         so a phone that had just loaded the roster told every other phone that everyone was updated right now. */
+        try{const u=Math.max(+m.ckAt||0,(m.upd&&+m.upd.t)||0,+m.ut||0);if(u)o.ut=u}catch(e){}return o});
       const body0={v:1,lvl:S.level==="co"?"co":"plt",unit:unitName(),sec,secName:((SECTIONS.find(x=>x[0]===sec)||[])[1]||sec),secs:SECTIONS.map(x=>x[0]),sl:SECTIONS.map(x=>x.slice()),mode:S.mode||"military",ri:readyItems().map(it=>({n:it.n,mo:it.mo||0})),acks:secAcks(sec),cofeed:coFeedDown(),ms,feed,cks:ckPack(sec),ck:typeof calCk==="function"?calCk(sec):undefined};const sg=sigF(body0);B.rat=B.rat||{};
       if(!force&&B.rsig[sec]===sg&&Date.now()-(B.rat[sec]||0)<6*3600000)continue;const body=Object.assign({hb:Date.now()},body0);
       if(S.source==="sample")continue;

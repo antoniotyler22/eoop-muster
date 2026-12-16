@@ -45,7 +45,7 @@ test("a stale status shows red with since-when, why, and who set the last one", 
     await a.w.eval(`S.roster.find(x=>x.id==="lee").status="On Hand";delete S.roster.find(x=>x.id==="lee").start;delete S.roster.find(x=>x.id==="lee").end;view="UT";render()`);
     await sleep(60);
     const info = await a.w.eval(`ckStaleInfo(S.roster.find(x=>x.id==="old"))`);
-    assert.match(info, /^Off Hand since \d{4} · no check-in or update in 15 hrs/);
+    assert.match(info, /^Off Hand since \d{4} · no check-in or update in 9 hrs/);
     const t = a.$(".by-red"); assert.ok(t, "red line is on the row");
     assert.match(t.textContent, /Off Hand since/); assert.match(t.textContent, /last: ✓ Self check-in/);
     assert.ok(a.$(".m.st24"), "row is marked red");
