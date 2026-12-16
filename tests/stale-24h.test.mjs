@@ -143,16 +143,43 @@ test("4.137.0: Off Hand after 15 hrs; only a From and To date skips it", async (
   const a = await openApp({ rpc: () => [] });
   try {
     a.w.eval(`${setup}
-      R[0].ckAt=Date.now()-14*36e5;S.tl[R[0].id]=[[Date.now()-14*36e5,"On Hand","Full Duty"]];
+      R[0].ckAt=Date.now()-8*36e5;S.tl[R[0].id]=[[Date.now()-8*36e5,"On Hand","Full Duty"]];
       R[1].ckAt=Date.now()-16*36e5;S.tl[R[1].id]=[[Date.now()-16*36e5,"On Hand","Full Duty"]];
       R[2].status="Leave";R[2].start=dkey(new Date(Date.now()-864e5));R[2].end=dkey(new Date(Date.now()+864e5));R[2].ckAt=Date.now()-40*36e5;S.tl[R[2].id]=[[Date.now()-40*36e5,"Leave","Full Duty"]];
       R[3].status="Leave";delete R[3].start;delete R[3].end;R[3].ckAt=Date.now()-40*36e5;S.tl[R[3].id]=[[Date.now()-40*36e5,"Leave","Full Duty"]];
       save();view="board";render()`);
     const f = (i) => a.w.eval(`ckStale(S.roster.filter(m=>m.sec!=="ATT")[${i}])`);
-    assert.equal(f(0), false, "14 hrs old is still fresh");
+    assert.equal(f(0), false, "8 hrs old is still fresh");
     assert.equal(f(1), true, "16 hrs old is Off Hand");
     assert.equal(f(2), false, "leave with From and To covering today holds");
     assert.equal(f(3), true, "leave with no dates expires like anyone else");
+    assert.deepEqual(a.errors, []);
+  } finally { await a.close(); }
+});
+
+// 4.163.0: On Hand goes Off Hand after 9 hours with no check-in and nobody setting the status by hand; every other status keeps 15 hours
+test("4.163.0: On Hand shows Off Hand after 9 hrs; other statuses keep 15 hrs; a hand-set status starts it over", async () => {
+  const a = await openApp({ rpc: () => [] });
+  try {
+    a.w.eval(`${setup}
+      R[0].ckAt=Date.now()-8.5*36e5;
+      R[1].ckAt=Date.now()-9.5*36e5;
+      R[2].status="Appointment";delete R[2].start;delete R[2].end;R[2].ckAt=Date.now()-10*36e5;
+      R[3].status="Appointment";delete R[3].start;delete R[3].end;R[3].ckAt=Date.now()-16*36e5;
+      R[4].ckAt=Date.now()-20*36e5;R[4].ut=Date.now()-2*36e5;
+      save();view="board";render()`);
+    const f = (i) => a.w.eval(`ckStale(S.roster.filter(m=>m.sec!=="ATT")[${i}])`);
+    assert.equal(f(0), false, "On Hand, 8.5 hrs: still On Hand");
+    assert.equal(f(1), true, "On Hand, 9.5 hrs: Off Hand");
+    assert.equal(f(2), false, "Appointment, 10 hrs: holds (15-hour rule)");
+    assert.equal(f(3), true, "Appointment, 16 hrs: Off Hand");
+    assert.equal(f(4), false, "On Hand set by hand 2 hrs ago: fresh 9 hours");
+    assert.match(a.w.eval(`ckStaleInfo(S.roster.filter(m=>m.sec!=="ATT")[1])`), /no check-in or update in 9 hrs/);
+    assert.match(a.w.eval(`ckStaleInfo(S.roster.filter(m=>m.sec!=="ATT")[3])`), /no check-in or update in 15 hrs/);
+    assert.equal(a.w.eval(`S.roster.filter(m=>m.sec!=="ATT")[1].status`), "On Hand", "the stored status is not changed, so nothing syncs a flip");
+    // a leader taps a status by hand: fresh 9 hours
+    a.w.eval(`const m=S.roster.filter(m=>m.sec!=="ATT")[1];m.ut=Date.now();save();render()`);
+    assert.equal(f(1), false, "back On Hand after someone updates them");
     assert.deepEqual(a.errors, []);
   } finally { await a.close(); }
 });
